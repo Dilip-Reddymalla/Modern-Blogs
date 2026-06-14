@@ -26,6 +26,28 @@ const PostReader = () => {
   const [isLiked, setIsLiked] = useState(false);
   const [commentText, setCommentText] = useState("");
 
+  const getUserId = (currentUser) => currentUser?._id || currentUser?.id;
+
+  const getLikesCount = (postData) => {
+    if (typeof postData?.likesCount === "number") return postData.likesCount;
+    if (Array.isArray(postData?.likes)) return postData.likes.length;
+    return 0;
+  };
+
+  const hasUserLikedPost = (postData, currentUser) => {
+    if (typeof postData?.userLiked === "boolean") return postData.userLiked;
+    if (typeof postData?.isLiked === "boolean") return postData.isLiked;
+
+    const userId = getUserId(currentUser);
+    if (!userId || !Array.isArray(postData?.likes)) return false;
+
+    return postData.likes.some((likeEntry) => {
+      if (!likeEntry) return false;
+      if (typeof likeEntry === "string") return likeEntry === userId;
+      return likeEntry._id === userId || likeEntry.id === userId;
+    });
+  };
+
   // Reading progress bar setup
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -39,12 +61,8 @@ const PostReader = () => {
       try {
         const response = await api.get(`/get/post/${slug}`);
         setPost(response.data.post);
-        setLikesCount(response.data.post.likes?.length || 0);
-        setIsLiked(
-          user
-            ? response.data.post.likes?.some((l) => l._id === user.id)
-            : false,
-        );
+        setLikesCount(getLikesCount(response.data.post));
+        setIsLiked(hasUserLikedPost(response.data.post, user));
       } catch (err) {
         console.warn("Backend missing", err);
         setPost(null);

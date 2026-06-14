@@ -532,7 +532,7 @@ const AdminPanel = () => {
                         marginBottom: "1.5rem",
                       }}
                     >
-                      {post.content.replace(/<[^>]+>/g, "").substring(0, 120)}
+                      {(post.content || "").replace(/<[^>]+>/g, "").substring(0, 120) || "No content available."}
                       ...
                     </div>
 

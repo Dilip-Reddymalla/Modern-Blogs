@@ -3,18 +3,30 @@ import { Link } from 'react-router-dom';
 import { Heart, MessageCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { motion } from 'framer-motion';
+import { useAuth } from '../../context/AuthContext';
 
 const PostCard = ({ post, index = 0 }) => {
+    const { user } = useAuth();
     // Safe defaults
     const title = post.title || 'Untitled';
     const slug = post.slug || post._id || '#';
     const authorName = post.author?.username || 'Unknown Author';
     const snippet = post.content ? post.content.replace(/<[^>]+>/g, '').substring(0, 150) + '...' : 'No content available.';
-    const likesCount = post.likes?.length || 0;
-    const commentsCount = post.comments?.length || 0;
+    const likesCount = post.likesCount ?? post.likes?.length ?? 0;
+    const commentsCount = post.commentsCount ?? post.comments?.length ?? 0;
     const createdAt = post.createdAt ? formatDistanceToNow(new Date(post.createdAt), { addSuffix: true }) : '';
     const imageUrl = post.image || post.coverImage;
     const firstTag = post.tags && post.tags.length > 0 ? post.tags[0] : null;
+    const userId = user?._id || user?.id;
+    const likedByCurrentUser = typeof post.userLiked === 'boolean'
+        ? post.userLiked
+        : Array.isArray(post.likes)
+        ? post.likes.some((likeEntry) => {
+            if (!likeEntry || !userId) return false;
+            if (typeof likeEntry === 'string') return likeEntry === userId;
+            return likeEntry._id === userId || likeEntry.id === userId;
+        })
+        : Boolean(post.isLiked);
 
     return (
         <motion.article 
@@ -93,7 +105,11 @@ const PostCard = ({ post, index = 0 }) => {
                 }}>
                     <div style={{ display: 'flex', gap: '1rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-                            <Heart size={16} />
+                            <Heart
+                                size={16}
+                                fill={likedByCurrentUser ? 'var(--color-error)' : 'none'}
+                                color={likedByCurrentUser ? 'var(--color-error)' : 'currentColor'}
+                            />
                             <span>{likesCount}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>

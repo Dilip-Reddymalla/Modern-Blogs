@@ -27,6 +27,9 @@ const Home = () => {
 
     const featuredPost = posts.length > 0 ? posts[0] : null;
     const standardPosts = posts.length > 1 ? posts.slice(1) : [];
+    const featuredSnippet = featuredPost?.content
+        ? featuredPost.content.replace(/<[^>]+>/g, '')
+        : 'No content available.';
 
     return (
         <motion.div 
@@ -99,7 +102,7 @@ const Home = () => {
                                 </Link>
 
                                 <p style={{ color: 'var(--color-text-muted)', fontSize: '1.125rem', lineHeight: 1.6, marginBottom: '2rem', display: '-webkit-box', WebkitLineClamp: 3, lineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                                    {featuredPost.content.replace(/<[^>]+>/g, '')}
+                                    {featuredSnippet}
                                 </p>
 
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
