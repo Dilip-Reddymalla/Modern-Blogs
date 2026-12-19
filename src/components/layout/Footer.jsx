@@ -1,47 +1,67 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Feather } from 'lucide-react';
+import ClipReveal from '../motion/ClipReveal';
 
 const Footer = () => {
-    return (
-        <footer style={{ 
-            marginTop: 'auto', 
-            borderTop: '1px solid rgba(255,255,255,0.05)',
-            padding: '3rem 0 1rem 0'
-        }}>
-            <div className="container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '2rem', marginBottom: '3rem' }}>
-                <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '1.25rem', marginBottom: '1rem' }}>
-                        <Feather size={24} color="var(--color-primary)" />
-                        <span className="text-gradient">ModernBlog</span>
-                    </div>
-                    <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', lineHeight: 1.6 }}>
-                        A modern platform for elegant writing and thoughtful ideas.
-                    </p>
-                </div>
+  return (
+    <footer className="mt-auto border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/50 py-12">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-3">
+          <div>
+            <ClipReveal direction="left">
+              <div className="mb-3 flex items-center gap-2.5 font-display text-xl font-bold">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-white">
+                  <Feather size={16} />
+                </span>
+                <span>
+                  Modern<span className="text-[var(--accent-primary)]">Blog</span>
+                </span>
+              </div>
+            </ClipReveal>
+            <p className="max-w-xs text-sm leading-relaxed text-[var(--text-muted)]">
+              An editorial publishing space built for sharp writing, tactile reading, and thoughtful conversation.
+            </p>
+          </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <h4 style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Explore</h4>
-                    <Link to="/" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>All Posts</Link>
-                    <Link to="/search" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>Search Articles</Link>
-                    <Link to="/search?type=tag&q=Tech" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>Browse Tags</Link>
-                </div>
+          <div className="flex flex-col gap-2.5 text-sm">
+            <h4 className="mb-1 font-mono-tech text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
+              Explore
+            </h4>
+            <Link to="/" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Latest Stories
+            </Link>
+            <Link to="/search" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Search Archive
+            </Link>
+            <Link to="/search?type=tag&q=Tech" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Browse Tags
+            </Link>
+          </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    <h4 style={{ fontWeight: 600, marginBottom: '0.5rem' }}>Account</h4>
-                    <Link to="/create-post" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>Write an Article</Link>
-                    <Link to="/dashboard" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>Dashboard</Link>
-                    <Link to="/login" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', transition: 'color 0.2s' }}>Sign In</Link>
-                </div>
-            </div>
-            
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '1.5rem', textAlign: 'center' }}>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>
-                    &copy; {new Date().getFullYear()} ModernBlog. All rights reserved.
-                </p>
-            </div>
-        </footer>
-    );
+          <div className="flex flex-col gap-2.5 text-sm">
+            <h4 className="mb-1 font-mono-tech text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
+              Studio
+            </h4>
+            <Link to="/create-post" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Write an Article
+            </Link>
+            <Link to="/dashboard" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Writer Dashboard
+            </Link>
+            <Link to="/login" className="text-[var(--text-primary)]/85 transition-colors hover:text-[var(--accent-primary)]">
+              Sign In
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row">
+          <p>&copy; {new Date().getFullYear()} ModernBlog. Crafted for writers and readers.</p>
+          <p className="font-mono-tech">Press ⌘K anywhere to search</p>
+        </div>
+      </div>
+    </footer>
+  );
 };
 
 export default Footer;

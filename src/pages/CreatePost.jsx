@@ -1,195 +1,249 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { ImagePlus, Send } from 'lucide-react';
+import { ImagePlus, Send, Eye, PenLine } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import FormInput from '../components/ui/FormInput';
-import Button from '../components/ui/Button';
-import { motion } from 'framer-motion';
-import toast from 'react-hot-toast';
+import ToggleSquash from '../components/motion/ToggleSquash';
+import ProgressMorphButton from '../components/motion/ProgressMorphButton';
+import ClipReveal from '../components/motion/ClipReveal';
 
 const escapeHtml = (text) =>
-    text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 
 const CreatePost = () => {
-    const { user, isLoading: authLoading } = useAuth();
-    const [formData, setFormData] = useState({
-        title: '',
-        tags: '',
-        content: ''
-    });
-    const [imageFile, setImageFile] = useState(null);
-    const [imagePreview, setImagePreview] = useState(null);
+  const { user, isLoading: authLoading } = useAuth();
+  const [formData, setFormData] = useState({ title: '', tags: '', content: '' });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const navigate = useNavigate();
 
-    const [isLoading, setIsLoading] = useState(false);
-    const navigate = useNavigate();
+  if (!authLoading && !user) {
+    return <Navigate to="/login" replace />;
+  }
 
-    if (!authLoading && !user) {
-        return <Navigate to="/login" replace />;
+  const handleInputChange = (e) => {
+    setFormData((prev) => ({ ...prev, [e.target.id]: e.target.value }));
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  const parsedTags = formData.tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!formData.title.trim() || !formData.content.trim()) {
+      toast.error('Title and story content are required.');
+      return;
     }
 
-    const handleInputChange = (e) => {
-        setFormData({ ...formData, [e.target.id]: e.target.value });
-    };
+    setIsLoading(true);
+    try {
+      const data = new FormData();
+      data.append('title', formData.title.trim());
+      const safeParagraphs = escapeHtml(formData.content).replace(/\n/g, '</p><p>');
+      data.append('content', `<p>${safeParagraphs}</p>`);
 
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setImageFile(file);
-            const objectUrl = URL.createObjectURL(file);
-            setImagePreview(objectUrl);
-        }
-    };
+      parsedTags.forEach((tag, index) => {
+        data.append(`tags[${index}]`, tag);
+      });
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!formData.title || !formData.content) {
-            toast.error('Title and content are required.');
-            return;
-        }
+      if (imageFile) {
+        data.append('image', imageFile);
+      }
 
-        setIsLoading(true);
+      await api.post('/create/post', data);
+      setIsSuccess(true);
+      toast.success('Story submitted for editorial review!');
+      setTimeout(() => navigate('/dashboard'), 650);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not submit article.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-        try {
-            const data = new FormData();
-            data.append('title', formData.title);
-            const safeParagraphs = escapeHtml(formData.content).replace(/\n/g, '</p><p>');
-            data.append('content', `<p>${safeParagraphs}</p>`);
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -18 }}
+      className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
+    >
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-hairline)] pb-6">
+        <div>
+          <p className="font-mono-tech text-xs uppercase tracking-widest text-[var(--accent-primary)]">
+            Writer Studio
+          </p>
+          <ClipReveal direction="up" immediate>
+            <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">
+              Craft a new story
+            </h1>
+          </ClipReveal>
+        </div>
 
-            if (formData.tags) {
-                const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(Boolean);
-                // Send as array
-                tagsArray.forEach((tag, index) => {
-                    data.append(`tags[${index}]`, tag);
-                });
-            }
+        <div className="flex items-center gap-3">
+          <span className="font-mono-tech text-xs text-[var(--text-muted)]">
+            {previewMode ? 'Live Preview' : 'Editor'}
+          </span>
+          <ToggleSquash
+            checked={previewMode}
+            onChange={setPreviewMode}
+            label="Toggle write or live preview mode"
+            leftIcon={<PenLine size={13} />}
+            rightIcon={<Eye size={13} />}
+          />
+        </div>
+      </div>
 
-            if (imageFile) {
-                data.append('image', imageFile);
-            }
-
-            await api.post('/create/post', data, {
-                // headers: { 'Content-Type': 'multipart/form-data' }
-            });
-
-            toast.success('Article submitted for review!');
-            navigate('/dashboard');
-
-        } catch (err) {
-            toast.error(err.response?.data?.message || 'Error formulating post. Did you include all fields?');
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    return (
-        <motion.div 
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -30 }}
-            transition={{ duration: 0.5 }}
-            className="container" 
-            style={{ paddingTop: '4rem', paddingBottom: '6rem' }}
-        >
-            <div style={{ marginBottom: '3rem' }}>
-                <h1 style={{ fontSize: '2.5rem', fontWeight: 800, marginBottom: '0.5rem' }}>Write a new article</h1>
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '1.25rem' }}>Share your ideas with the world.</p>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Left Pane: Editor or Live Preview */}
+        <div className="lg:col-span-8">
+          {previewMode ? (
+            <div className="surface-card min-h-[520px] rounded-3xl p-6 sm:p-10">
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt="Cover preview"
+                  className="mb-6 max-h-72 w-full rounded-2xl object-cover"
+                />
+              )}
+              <h2 className="font-display text-3xl font-bold sm:text-4xl">
+                {formData.title || 'Untitled Story'}
+              </h2>
+              {parsedTags.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {parsedTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full bg-[var(--accent-soft)] px-3 py-1 font-mono-tech text-xs text-[var(--accent-primary)]"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="editorial-prose mt-8 whitespace-pre-wrap">
+                {formData.content || 'Start writing to preview your article typography here.'}
+              </div>
             </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              <input
+                id="title"
+                type="text"
+                placeholder="Headline that captures the idea…"
+                value={formData.title}
+                onChange={handleInputChange}
+                className="w-full rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-6 py-5 font-display text-2xl font-bold text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:border-[var(--accent-primary)] focus:outline-none sm:text-3xl"
+              />
 
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 350px', gap: '3rem', alignItems: 'start' }} className="create-layout">
-                {/* Left side: content */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                    <FormInput
-                        id="title"
-                        type="text"
-                        placeholder="Article Title..."
-                        value={formData.title}
-                        onChange={handleInputChange}
-                        style={{ fontSize: '2rem', fontWeight: 700, padding: '1.5rem', height: 'auto' }}
-                    />
+              <textarea
+                id="content"
+                placeholder="Write your story here…"
+                value={formData.content}
+                onChange={handleInputChange}
+                className="min-h-[440px] w-full resize-y rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
 
-                    <FormInput
-                        id="content"
-                        type="textarea"
-                        placeholder="Write your article..."
-                        value={formData.content}
-                        onChange={handleInputChange}
-                        style={{ minHeight: '500px', fontSize: '1.125rem', lineHeight: 1.8, padding: '1.5rem', resize: 'vertical' }}
-                    />
+        {/* Right Pane: Publish Settings */}
+        <aside className="lg:col-span-4">
+          <div className="surface-card sticky top-24 rounded-3xl p-6">
+            <h3 className="mb-5 font-display text-xl font-bold">Publish Settings</h3>
+
+            <label
+              htmlFor="image-upload"
+              className="group relative mb-6 block aspect-video w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] transition-colors hover:border-[var(--accent-primary)]"
+            >
+              {imagePreview ? (
+                <ClipReveal direction="diagonal" immediate className="h-full w-full">
+                  <img
+                    src={imagePreview}
+                    alt="Cover Preview"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-bold uppercase tracking-wider text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    Change Cover Image
+                  </div>
+                </ClipReveal>
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--text-muted)]">
+                  <ImagePlus size={28} className="text-[var(--accent-primary)]" />
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">Upload Cover Image</span>
+                  <span className="font-mono-tech text-[11px]">JPEG, PNG, WebP (Max 5 MB)</span>
                 </div>
+              )}
+            </label>
+            <input
+              type="file"
+              id="image-upload"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="hidden"
+            />
 
-                {/* Right side: settings */}
-                <div className="glass" style={{ padding: '2rem', borderRadius: '1.5rem', position: 'sticky', top: '6rem' }}>
-                    <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '1.5rem' }}>Publish Settings</h3>
+            <FormInput
+              id="tags"
+              label="Topics / Tags"
+              placeholder="Design, Engineering, Systems"
+              value={formData.tags}
+              onChange={handleInputChange}
+              helperText="Separate multiple tags with commas"
+            />
 
-                    <div style={{ marginBottom: '2rem' }}>
-                        <label 
-                            htmlFor="image-upload" 
-                            style={{ 
-                                display: 'block', width: '100%', aspectRatio: '16/9', borderRadius: '1rem', 
-                                border: '2px dashed rgba(255,255,255,0.2)', overflow: 'hidden', cursor: 'pointer',
-                                transition: 'all 0.3s ease', position: 'relative'
-                            }}
-                        >
-                            {imagePreview ? (
-                                <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-                                    <img src={imagePreview} alt="Cover Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                </div>
-                            ) : (
-                                <div style={{ 
-                                    width: '100%', height: '100%', display: 'flex', flexDirection: 'column', 
-                                    alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--color-text-muted)',
-                                    background: 'rgba(255,255,255,0.02)'
-                                }}>
-                                    <ImagePlus size={32} />
-                                    <span style={{ fontWeight: 600 }}>Add Cover Image</span>
-                                    <small style={{ fontSize: '0.75rem', opacity: 0.7 }}>Recommended 16:9 ratio</small>
-                                </div>
-                            )}
-                        </label>
-                        <input
-                            type="file"
-                            id="image-upload"
-                            accept="image/*"
-                            onChange={handleImageChange}
-                            style={{ display: 'none' }}
-                        />
-                    </div>
+            {parsedTags.length > 0 && (
+              <div className="mb-6 flex flex-wrap gap-1.5">
+                {parsedTags.map((tag, i) => (
+                  <span
+                    key={`${tag}-${i}`}
+                    className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-mono-tech text-[11px] text-[var(--text-primary)]"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
 
-                    <FormInput
-                        id="tags"
-                        label="Tags"
-                        placeholder="Design, Tech, Future"
-                        value={formData.tags}
-                        onChange={handleInputChange}
-                        helperText="Comma separated values"
-                    />
-
-                    <div style={{ height: '1px', background: 'rgba(255,255,255,0.1)', margin: '2rem 0' }}></div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        <Button type="submit" variant="primary" isLoading={isLoading} style={{ width: '100%', justifyContent: 'center', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <Send size={18} /> Submit for Review
-                        </Button>
-                        <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', textAlign: 'center', marginTop: '0.5rem' }}>
-                            Your post will be placed in a pending state until approved.
-                        </p>
-                    </div>
-                </div>
-            </form>
-
-            <style>{`
-                @media (max-width: 1024px) {
-                    .create-layout { grid-template-columns: 1fr !important; }
-                }
-            `}</style>
-        </motion.div>
-    );
+            <div className="border-t border-[var(--border-hairline)] pt-5">
+              <ProgressMorphButton
+                isLoading={isLoading}
+                isSuccess={isSuccess}
+                loadingText="Submitting…"
+                className="w-full"
+              >
+                <Send size={15} /> Submit for Review
+              </ProgressMorphButton>
+              <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
+                New stories enter the moderation queue before appearing in the public archive.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </form>
+    </motion.div>
+  );
 };
 
 export default CreatePost;

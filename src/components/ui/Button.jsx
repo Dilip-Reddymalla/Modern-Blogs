@@ -1,59 +1,61 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { cn } from '../../utils/cn';
 
-const SIZE_STYLES = {
-    sm: { padding: '0.45rem 0.9rem', fontSize: '0.875rem' },
-    md: {},
-    lg: { padding: '0.9rem 2rem', fontSize: '1.0625rem' },
+const VARIANT_CLASSES = {
+  primary:
+    'text-white border-transparent shadow-lg bg-[linear-gradient(135deg,var(--accent-primary)_0%,#ff7a3d_100%)] hover:brightness-110',
+  outline:
+    'bg-transparent text-[var(--text-primary)] border border-[var(--border-strong)] hover:border-[var(--accent-primary)] hover:bg-[var(--bg-elevated)]',
+  ghost:
+    'bg-transparent text-[var(--text-muted)] border border-transparent hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]',
+  danger:
+    'bg-red-500/10 text-[var(--status-danger)] border border-red-500/25 hover:bg-red-500/20',
+};
+
+const SIZE_CLASSES = {
+  sm: 'px-3.5 py-1.5 text-xs rounded-xl',
+  md: 'px-5 py-2.5 text-sm rounded-full',
+  lg: 'px-7 py-3.5 text-base rounded-full',
 };
 
 const Button = ({
-    children,
-    variant = 'primary', // primary, outline, or ghost
-    size = 'md',
-    isLoading = false,
-    icon = null,
-    className = '',
-    style = {},
-    ...props
+  children,
+  variant = 'primary',
+  size = 'md',
+  isLoading = false,
+  icon = null,
+  className = '',
+  disabled = false,
+  ...props
 }) => {
-    const baseClass = variant === 'primary' ? 'btn-premium' : 'btn-ghost';
-    const outlineStyle = variant === 'outline'
-        ? { border: '1px solid rgba(255,255,255,0.2)', borderRadius: '0.75rem' }
-        : {};
-
-    return (
-        <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.95 }}
-            className={`${baseClass} ${className}`}
-            disabled={isLoading || props.disabled}
-            style={{
-                opacity: isLoading ? 0.7 : 1,
-                position: 'relative',
-                ...SIZE_STYLES[size],
-                ...outlineStyle,
-                ...style,
-            }}
-            {...props}
-        >
-            {isLoading ? (
-                <span className="btn-spinner" style={{
-                    position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-                    width: '1.25em', height: '1.25em', border: '2px solid rgba(255,255,255,0.3)',
-                    borderRadius: '50%', borderTopColor: 'currentColor', animation: 'spin 0.8s linear infinite'
-                }}></span>
-            ) : icon ? (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>{icon} {children}</span>
-            ) : (
-                <span style={{ opacity: isLoading ? 0 : 1 }}>{children}</span>
-            )}
-
-            <style>{`
-                @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-            `}</style>
-        </motion.button>
-    );
+  return (
+    <motion.button
+      whileHover={!disabled && !isLoading ? { scale: 1.02 } : undefined}
+      whileTap={!disabled && !isLoading ? { scale: 0.95 } : undefined}
+      transition={{ type: 'spring', stiffness: 450, damping: 25 }}
+      disabled={isLoading || disabled}
+      className={cn(
+        'relative inline-flex cursor-pointer items-center justify-center gap-2 font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60',
+        VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,
+        SIZE_CLASSES[size] || SIZE_CLASSES.md,
+        className
+      )}
+      {...props}
+    >
+      {isLoading ? (
+        <span className="flex items-center gap-2">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+          <span className="opacity-80">Working…</span>
+        </span>
+      ) : (
+        <>
+          {icon}
+          {children}
+        </>
+      )}
+    </motion.button>
+  );
 };
 
 export default Button;

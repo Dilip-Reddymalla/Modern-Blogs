@@ -1,77 +1,83 @@
-import React, { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { format } from "date-fns";
-import {
-  Heart,
-  MessageCircle,
-  Share2,
-  BookmarkPlus,
-  Trash2,
-  Edit2,
-} from "lucide-react";
-import toast from "react-hot-toast";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
-import { Skeleton } from "../components/ui/Skeleton";
-import { motion, useScroll, useSpring } from "framer-motion";
-import Button from "../components/ui/Button";
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
+import { Heart, MessageCircle, Share2, Trash2, Edit2, ArrowLeft, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { motion, useScroll, useSpring, AnimatePresence } from 'framer-motion';
+import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+import { Skeleton } from '../components/ui/Skeleton';
+import Button from '../components/ui/Button';
+import ClipReveal from '../components/motion/ClipReveal';
+import GenieDock from '../components/motion/GenieDock';
+import HoldToConfirmButton from '../components/motion/HoldToConfirmButton';
+import ProgressMorphButton from '../components/motion/ProgressMorphButton';
+import ParticleDisintegrate from '../components/motion/ParticleDisintegrate';
+import { getOptimizedImageUrl } from '../utils/image';
 
 const getUserId = (currentUser) => currentUser?._id || currentUser?.id;
 
 const getLikesCount = (postData) => {
-  if (typeof postData?.likesCount === "number") return postData.likesCount;
+  if (typeof postData?.likesCount === 'number') return postData.likesCount;
   if (Array.isArray(postData?.likes)) return postData.likes.length;
   return 0;
 };
 
 const hasUserLikedPost = (postData, currentUser) => {
-  if (typeof postData?.userLiked === "boolean") return postData.userLiked;
-  if (typeof postData?.isLiked === "boolean") return postData.isLiked;
+  if (typeof postData?.userLiked === 'boolean') return postData.userLiked;
+  if (typeof postData?.isLiked === 'boolean') return postData.isLiked;
 
   const userId = getUserId(currentUser);
   if (!userId || !Array.isArray(postData?.likes)) return false;
 
   return postData.likes.some((likeEntry) => {
     if (!likeEntry) return false;
-    if (typeof likeEntry === "string") return likeEntry === userId;
+    if (typeof likeEntry === 'string') return likeEntry === userId;
     return likeEntry._id === userId || likeEntry.id === userId;
   });
 };
 
-const htmlToPlainText = (html = "") =>
+const htmlToPlainText = (html = '') =>
   html
-    .replace(/<\/p>\s*<p>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "");
+    .replace(/<\/p>\s*<p>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
 
 const escapeHtml = (text) =>
   text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
+const formatRichContent = (html = '') => {
+  if (!html) return '';
+  return html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (match) => {
+    return `<div class="prose-table-wrap">${match}</div>`;
+  });
+};
 
 const PostReader = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const [post, setPost] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
-  const [commentText, setCommentText] = useState("");
+  const [commentText, setCommentText] = useState('');
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
   const [isEditingPost, setIsEditingPost] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
-  const [editForm, setEditForm] = useState({ title: "", content: "", tags: "" });
+  const [editForm, setEditForm] = useState({ title: '', content: '', tags: '' });
+  const [disintegratingPost, setDisintegratingPost] = useState(false);
+  const [disintegratingCommentId, setDisintegratingCommentId] = useState(null);
+  const [zoomedImage, setZoomedImage] = useState(null);
 
-  // Reading progress bar setup
   const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
-    restDelta: 0.001,
-  });
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
 
   useEffect(() => {
     const fetchPost = async () => {
@@ -81,78 +87,79 @@ const PostReader = () => {
         setLikesCount(getLikesCount(response.data.post));
         setIsLiked(hasUserLikedPost(response.data.post, user));
       } catch (err) {
-        console.warn("Backend missing", err);
+        console.warn('Failed to fetch post', err);
         setPost(null);
       } finally {
         setIsLoading(false);
       }
     };
     fetchPost();
-    window.scrollTo(0, 0); // Scroll to top on load
+    window.scrollTo(0, 0);
   }, [slug, user]);
 
   const handleLike = async () => {
-    if (!user) return toast.error("Please login to like this post");
+    if (!user) return toast.error('Please sign in to like this story');
 
-    setIsLiked(!isLiked);
-    setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
+    const prevLiked = isLiked;
+    setIsLiked(!prevLiked);
+    setLikesCount((prev) => (prevLiked ? prev - 1 : prev + 1));
 
     try {
       await api.patch(`/interaction/toggleLike/${post._id}`);
-    } catch (err) {
-      console.warn("Toggle like failed", err);
-      setIsLiked(isLiked);
-      setLikesCount((prev) => (isLiked ? prev + 1 : prev - 1));
+    } catch {
+      setIsLiked(prevLiked);
+      setLikesCount((prev) => (prevLiked ? prev + 1 : prev - 1));
+      toast.error('Could not update like');
     }
   };
 
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
-    if (!user) return toast.error("Please login to comment");
+    if (!user) return toast.error('Please sign in to comment');
     if (!commentText.trim()) return;
 
+    setIsSubmittingComment(true);
     try {
       const response = await api.patch(`/interaction/${post._id}/addComment`, {
-        message: commentText,
+        message: commentText.trim(),
       });
       if (response.status === 200) {
         if (response.data.comments) {
           setPost((prev) => ({ ...prev, comments: response.data.comments }));
-        } else if (response.data.post) {
-          setPost(response.data.post);
         } else {
           const postRes = await api.get(`/get/post/${slug}`);
           setPost(postRes.data.post);
         }
-        setCommentText("");
-        toast.success("Comment added!");
+        setCommentText('');
+        toast.success('Response published!');
       }
     } catch (err) {
-      console.error("Comment failed", err);
-      toast.error(err.response?.data?.message || "Failed to add comment");
+      toast.error(err.response?.data?.message || 'Failed to add comment');
+    } finally {
+      setIsSubmittingComment(false);
     }
   };
 
-  const handleDeletePost = async () => {
-    if (!window.confirm("Are you sure you want to delete this post?")) return;
+  const executeDeletePost = async () => {
     try {
-      if (user?.role === "admin" || user?.role === "owner") {
+      if (user?.role === 'admin' || user?.role === 'owner') {
         await api.delete(`/admin/post/${post._id}`);
       } else {
         await api.delete(`/create/post/${post._id}`);
       }
-      toast.success("Post deleted successfully");
-      navigate("/");
+      toast.success('Post deleted');
+      navigate('/');
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to delete post");
+      setDisintegratingPost(false);
+      toast.error(err.response?.data?.message || 'Failed to delete post');
     }
   };
 
   const handleEditPost = () => {
     setEditForm({
-      title: post.title || "",
-      content: htmlToPlainText(post.content || ""),
-      tags: Array.isArray(post.tags) ? post.tags.join(", ") : "",
+      title: post.title || '',
+      content: htmlToPlainText(post.content || ''),
+      tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
     });
     setIsEditingPost(true);
   };
@@ -160,19 +167,19 @@ const PostReader = () => {
   const handleSavePostEdit = async (e) => {
     e.preventDefault();
     if (!editForm.title.trim() || !editForm.content.trim()) {
-      toast.error("Title and content are required.");
+      toast.error('Title and content are required.');
       return;
     }
     setIsSavingEdit(true);
     try {
       const payload = {
         title: editForm.title.trim(),
-        content: `<p>${escapeHtml(editForm.content).replace(/\n/g, "</p><p>")}</p>`,
-        tags: editForm.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        content: `<p>${escapeHtml(editForm.content).replace(/\n/g, '</p><p>')}</p>`,
+        tags: editForm.tags.split(',').map((t) => t.trim()).filter(Boolean),
       };
       const res = await api.put(`/create/post/${post._id}`, payload);
       const updated = res.data?.post;
-      toast.success("Post updated!");
+      toast.success('Story updated!');
       setIsEditingPost(false);
       if (updated?.slug && updated.slug !== slug) {
         navigate(`/post/${updated.slug}`, { replace: true });
@@ -185,668 +192,402 @@ const PostReader = () => {
         }));
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update post");
+      toast.error(err.response?.data?.message || 'Failed to update story');
     } finally {
       setIsSavingEdit(false);
+    }
+  };
+
+  const executeDeleteComment = async (commentId) => {
+    try {
+      const res = await api.delete(`/interaction/${post._id}/deleteComment/${commentId}`);
+      if (res.status === 200) {
+        if (res.data.comments) {
+          setPost((prev) => ({ ...prev, comments: res.data.comments }));
+        } else {
+          const postRes = await api.get(`/get/post/${slug}`);
+          setPost(postRes.data.post);
+        }
+        toast.success('Comment deleted');
+      }
+    } catch {
+      toast.error('Failed to delete comment');
+    } finally {
+      setDisintegratingCommentId(null);
+    }
+  };
+
+  const handleEditComment = async (commentId, oldText) => {
+    const newText = window.prompt('Edit your response:', oldText);
+    if (!newText || !newText.trim() || newText === oldText) return;
+    try {
+      const res = await api.patch(`/interaction/${post._id}/editComment/${commentId}`, {
+        text: newText.trim(),
+      });
+      if (res.status === 200) {
+        if (res.data.comments) {
+          setPost((prev) => ({ ...prev, comments: res.data.comments }));
+        } else {
+          const postRes = await api.get(`/get/post/${slug}`);
+          setPost(postRes.data.post);
+        }
+        toast.success('Comment updated');
+      }
+    } catch {
+      toast.error('Failed to edit comment');
+    }
+  };
+
+  useEffect(() => {
+    if (!zoomedImage) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setZoomedImage(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomedImage]);
+
+  const handleProseClick = (e) => {
+    const target = e.target;
+    if (target?.tagName === 'IMG') {
+      const parentLink = target.closest('a');
+      if (parentLink && parentLink.getAttribute('href') && !parentLink.getAttribute('href').match(/\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i)) {
+        return;
+      }
+      e.preventDefault();
+      setZoomedImage({ src: target.src, alt: target.alt || post?.title || 'Article image' });
     }
   };
 
   const handleShare = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      toast.success("Link copied to clipboard!");
+      toast.success('Story link copied to clipboard!');
     } catch {
-      toast.error("Could not copy link");
-    }
-  };
-
-  const handleDeleteComment = async (commentId) => {
-    if (!window.confirm("Are you sure you want to delete this comment?"))
-      return;
-    try {
-      const res = await api.delete(
-        `/interaction/${post._id}/deleteComment/${commentId}`,
-      );
-      if (res.status === 200) {
-        if (res.data.comments) {
-          setPost((prev) => ({ ...prev, comments: res.data.comments }));
-        } else if (res.data.post) {
-          setPost(res.data.post);
-        } else {
-          const postRes = await api.get(`/get/post/${slug}`);
-          setPost(postRes.data.post);
-        }
-        toast.success("Comment deleted");
-      }
-    } catch {
-      toast.error("Failed to delete comment");
-    }
-  };
-
-  const handleEditComment = async (commentId, oldText) => {
-    const newText = window.prompt("Edit your comment:", oldText);
-    if (!newText || newText === oldText) return;
-    try {
-      const res = await api.patch(
-        `/interaction/${post._id}/editComment/${commentId}`,
-        { text: newText },
-      );
-      if (res.status === 200) {
-        if (res.data.comments) {
-          setPost((prev) => ({ ...prev, comments: res.data.comments }));
-        } else if (res.data.post) {
-          setPost(res.data.post);
-        } else {
-          const postRes = await api.get(`/get/post/${slug}`);
-          setPost(postRes.data.post);
-        }
-        toast.success("Comment updated");
-      }
-    } catch {
-      toast.error("Failed to edit comment");
+      toast.error('Could not copy link');
     }
   };
 
   if (isLoading) {
     return (
-      <div
-        className="container"
-        style={{ marginTop: "4rem", maxWidth: "800px" }}
-      >
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <Skeleton height="3rem" width="80%" className="mb-4" />
-        <Skeleton height="1.5rem" width="40%" className="mb-8" />
-        <Skeleton height="400px" className="mb-8" borderRadius="1.5rem" />
-        <Skeleton height="1rem" className="mb-2" />
-        <Skeleton height="1rem" className="mb-2" />
-        <Skeleton height="1rem" width="80%" className="mb-6" />
+        <Skeleton height="1.25rem" width="40%" className="mb-8" />
+        <Skeleton height="380px" className="mb-8" borderRadius="1.5rem" />
+        <Skeleton height="1rem" className="mb-3" />
+        <Skeleton height="1rem" className="mb-3" />
+        <Skeleton height="1rem" width="75%" />
       </div>
     );
   }
 
   if (!post) {
     return (
-      <div className="container" style={{ marginTop: "4rem" }}>
-        <h1>Post not found</h1>
+      <div className="mx-auto max-w-2xl px-4 py-24 text-center">
+        <h1 className="font-display text-3xl font-bold">Story not found</h1>
+        <p className="mt-2 text-[var(--text-muted)]">This article may have been moved or is awaiting moderation.</p>
+        <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-bold text-white">
+          <ArrowLeft size={16} /> Back to Stories
+        </Link>
       </div>
     );
   }
 
+  const isPostAuthor =
+    getUserId(user) === (post.author?._id || post.author?.id) ||
+    (user?.username && user.username === post.author?.username);
+  const canDeletePost = isPostAuthor || user?.role === 'admin' || user?.role === 'owner';
+  const isF1Post = post.tags?.some((t) => /^(f1|formula\s*1|formula-1|motorsport)$/i.test(String(t).trim()));
+
   return (
     <>
       <motion.div
-        style={{
-          scaleX,
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          height: "4px",
-          background: "var(--color-primary)",
-          transformOrigin: "0%",
-          zIndex: 100,
-        }}
+        style={{ scaleX, transformOrigin: '0%' }}
+        className="fixed left-0 right-0 top-0 z-[60] h-1 bg-[var(--accent-primary)]"
       />
 
-      <motion.article
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        style={{ paddingBottom: "6rem" }}
-      >
-        {/* Article Header */}
-        <header
-          className="container"
-          style={{
-            maxWidth: "800px",
-            margin: "4rem auto 3rem auto",
-            textAlign: "center",
-          }}
+      <ParticleDisintegrate disintegrating={disintegratingPost} onComplete={executeDeletePost}>
+        <motion.article
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="pb-28"
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "0.5rem",
-              color: "var(--color-text-muted)",
-              marginBottom: "1.5rem",
-            }}
-          >
-            <Link
-              to="/"
-              style={{ fontWeight: 600, color: "var(--color-text)" }}
-            >
-              {post.author?.username}
-            </Link>
-            <span>&middot;</span>
-            <span>{format(new Date(post.createdAt), "MMMM d, yyyy")}</span>
-          </div>
+          {/* Editorial Header */}
+          <header className="mx-auto max-w-3xl px-4 pb-10 pt-12 text-center sm:px-6">
+            <div className="mb-5 flex flex-wrap items-center justify-center gap-2 text-sm text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text-primary)]">{post.author?.username || 'Author'}</span>
+              <span>·</span>
+              <span className="font-mono-tech text-xs">{format(new Date(post.createdAt), 'MMMM d, yyyy')}</span>
+            </div>
 
-          <h1
-            style={{
-              fontSize: "clamp(2rem, 4vw, 3.5rem)",
-              fontWeight: 800,
-              lineHeight: 1.2,
-              marginBottom: "2rem",
-            }}
-          >
-            {post.title}
-          </h1>
+            <ClipReveal direction="up" immediate>
+              <h1 className="font-display text-3xl font-bold leading-[1.15] tracking-tight sm:text-5xl">
+                {post.title}
+              </h1>
+            </ClipReveal>
 
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "center",
-              gap: "0.75rem",
-            }}
-          >
-            {post.tags?.map((tag) => (
-              <Link
-                key={tag}
-                to={`/tag/${tag}`}
-                style={{
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(255,255,255,0.1)",
-                  padding: "0.375rem 1rem",
-                  borderRadius: "9999px",
-                  fontSize: "0.875rem",
-                  transition: "all 0.2s",
-                }}
-              >
-                {tag}
-              </Link>
-            ))}
-          </div>
+            {post.tags?.length > 0 && (
+              <div className="mt-6 flex flex-wrap justify-center gap-2">
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    to={`/tag/${tag}`}
+                    className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1 font-mono-tech text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+            )}
 
-          {(user?.role === "admin" ||
-            user?.role === "owner" ||
-            getUserId(user) === (post.author?._id || post.author?.id) ||
-            (user?.username && user.username === post.author?.username)) && (
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                gap: "1rem",
-                marginTop: "2rem",
-              }}
-            >
-              {(getUserId(user) === (post.author?._id || post.author?.id) ||
-                (user?.username && user.username === post.author?.username)) && (
-                <button
-                  onClick={handleEditPost}
-                  style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    color: "var(--color-text)",
-                    padding: "0.5rem 1rem",
-                    borderRadius: "0.5rem",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.5rem",
-                    cursor: "pointer",
-                  }}
+            {canDeletePost && (
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                {isPostAuthor && (
+                  <Button type="button" variant="outline" size="sm" onClick={handleEditPost} icon={<Edit2 size={14} />}>
+                    Edit Story
+                  </Button>
+                )}
+                <HoldToConfirmButton
+                  onConfirm={() => setDisintegratingPost(true)}
+                  holdLabel="Hold to delete…"
                 >
-                  <Edit2 size={16} /> Edit Post
-                </button>
-              )}
-              <button
-                onClick={handleDeletePost}
-                style={{
-                  background: "rgba(239, 68, 68, 0.1)",
-                  border: "1px solid rgba(239, 68, 68, 0.2)",
-                  color: "var(--color-error)",
-                  padding: "0.5rem 1rem",
-                  borderRadius: "0.5rem",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  cursor: "pointer",
-                }}
-              >
-                <Trash2 size={16} /> Delete Post
-              </button>
+                  <Trash2 size={14} /> Hold to Delete
+                </HoldToConfirmButton>
+              </div>
+            )}
+          </header>
+
+          {/* Cover Image with Clip-Path Reveal */}
+          {(post.image || post.coverImage) && (
+            <div className="mx-auto mb-12 max-w-4xl px-4 sm:px-6">
+              <ClipReveal direction="diagonal" immediate>
+                <img
+                  src={getOptimizedImageUrl(post.image || post.coverImage, 1200)}
+                  alt={post.title}
+                  decoding="async"
+                  className="max-h-[540px] w-full rounded-3xl border border-[var(--border-hairline)] object-cover shadow-2xl"
+                />
+              </ClipReveal>
             </div>
           )}
-        </header>
 
-        {/* Cover Image */}
-        {(post.image || post.coverImage) && (
-          <div
-            className="container"
-            style={{ maxWidth: "1000px", margin: "0 auto 4rem auto" }}
-          >
-            <motion.img
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.8, delay: 0.2 }}
-              src={post.image || post.coverImage}
-              alt={post.title}
-              style={{
-                width: "100%",
-                height: "auto",
-                maxHeight: "600px",
-                objectFit: "cover",
-                borderRadius: "2rem",
-                boxShadow: "0 25px 50px -12px rgba(0,0,0,0.5)",
-              }}
-            />
-          </div>
-        )}
-
-        {/* Article Content & Layout */}
-        <div
-          className="container"
-          style={{
-            maxWidth: "1000px",
-            display: "flex",
-            gap: "4rem",
-            margin: "0 auto",
-          }}
-        >
-          {/* Desktop Actions */}
-          <aside
-            style={{ width: "60px", flexShrink: 0, display: "none" }}
-            className="reader-desktop-actions"
-          >
-            <div
-              style={{
-                position: "sticky",
-                top: "8rem",
-                display: "flex",
-                flexDirection: "column",
-                gap: "1.5rem",
-                alignItems: "center",
-              }}
-            >
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={handleLike}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: isLiked ? "var(--color-error)" : "var(--color-text)",
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "0.25rem",
-                }}
-              >
-                <Heart
-                  fill={isLiked ? "var(--color-error)" : "none"}
-                  size={28}
-                />
-                <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
-                  {likesCount}
-                </span>
-              </motion.button>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={() =>
-                  document
-                    .getElementById("comments")
-                    .scrollIntoView({ behavior: "smooth" })
-                }
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-text)",
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "0.25rem",
-                }}
-              >
-                <MessageCircle size={28} />
-                <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
-                  {post.comments?.length || 0}
-                </span>
-              </motion.button>
-              <div
-                style={{
-                  width: "100%",
-                  height: "1px",
-                  background: "rgba(255,255,255,0.1)",
-                  margin: "0.5rem 0",
-                }}
-              ></div>
-              <button
-                onClick={handleShare}
-                title="Copy link"
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-text-muted)",
-                  cursor: "pointer",
-                }}
-              >
-                <Share2 size={24} />
-              </button>
-              <button
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-text-muted)",
-                  cursor: "pointer",
-                }}
-              >
-                <BookmarkPlus size={24} />
-              </button>
-            </div>
-          </aside>
-
-          <main style={{ flexGrow: 1, maxWidth: "720px" }}>
+          {/* Prose Content */}
+          <div className="mx-auto max-w-[74ch] px-4 sm:px-6">
             {isEditingPost ? (
               <form
                 onSubmit={handleSavePostEdit}
-                className="glass"
-                style={{ padding: "2rem", borderRadius: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem", marginBottom: "2rem" }}
+                className="surface-card mb-12 flex flex-col gap-4 rounded-3xl p-6 sm:p-8"
               >
-                <h3 style={{ fontSize: "1.25rem", fontWeight: 700 }}>Edit Post</h3>
+                <h2 className="font-display text-2xl font-bold">Edit Story</h2>
                 <input
                   type="text"
-                  className="input-field"
                   value={editForm.title}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder="Title"
+                  placeholder="Story title"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3 font-display text-xl font-bold focus:border-[var(--accent-primary)] focus:outline-none"
                 />
                 <input
                   type="text"
-                  className="input-field"
                   value={editForm.tags}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, tags: e.target.value }))}
                   placeholder="Tags (comma separated)"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm focus:border-[var(--accent-primary)] focus:outline-none"
                 />
                 <textarea
-                  className="input-field"
                   rows={10}
                   value={editForm.content}
                   onChange={(e) => setEditForm((prev) => ({ ...prev, content: e.target.value }))}
-                  placeholder="Content"
+                  placeholder="Story content"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-4 py-3 text-base leading-relaxed focus:border-[var(--accent-primary)] focus:outline-none"
                 />
-                <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end" }}>
+                <div className="flex justify-end gap-3 pt-2">
                   <Button type="button" variant="ghost" onClick={() => setIsEditingPost(false)}>
                     Cancel
                   </Button>
-                  <Button type="submit" variant="primary" isLoading={isSavingEdit}>
+                  <ProgressMorphButton isLoading={isSavingEdit} loadingText="Saving…">
                     Save Changes
-                  </Button>
+                  </ProgressMorphButton>
                 </div>
               </form>
             ) : (
-              /* HTML rendered content */
               <div
-                style={{
-                  color: "var(--color-text)",
-                  fontSize: "1.125rem",
-                  lineHeight: 1.8,
-                }}
-                dangerouslySetInnerHTML={{ __html: post.content }}
+                onClick={handleProseClick}
+                className={`editorial-prose ${isF1Post ? 'editorial-prose--f1' : ''}`}
+                dangerouslySetInnerHTML={{ __html: formatRichContent(post.content) }}
               />
             )}
 
-            <div
-              style={{
-                margin: "4rem 0",
-                height: "1px",
-                background: "rgba(255,255,255,0.1)",
-              }}
-            ></div>
-
-            {/* Mobile Actions */}
-            <div
-              style={{ display: "flex", gap: "1.5rem", marginBottom: "3rem" }}
-              className="reader-mobile-actions"
-            >
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={handleLike}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  background: "none",
-                  border: "none",
-                  color: isLiked ? "var(--color-error)" : "var(--color-text)",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                }}
-              >
-                <Heart
-                  fill={isLiked ? "var(--color-error)" : "none"}
-                  size={24}
-                />{" "}
-                <span>{likesCount}</span>
-              </motion.button>
-              <motion.button
-                whileTap={{ scale: 0.9 }}
-                onClick={() =>
-                  document
-                    .getElementById("comments")
-                    .scrollIntoView({ behavior: "smooth" })
-                }
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-text)",
-                  cursor: "pointer",
-                  fontWeight: 600,
-                }}
-              >
-                <MessageCircle size={24} />{" "}
-                <span>{post.comments?.length || 0}</span>
-              </motion.button>
-              <div style={{ flexGrow: 1 }}></div>
-              <button
-                onClick={handleShare}
-                title="Copy link"
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--color-text-muted)",
-                  cursor: "pointer",
-                }}
-              >
-                <Share2 size={24} />
-              </button>
-            </div>
+            <div className="my-12 h-px bg-[var(--border-hairline)]" />
 
             {/* Comments Section */}
             <section id="comments">
-              <h3
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: 700,
-                  marginBottom: "2rem",
-                }}
-              >
+              <h3 className="mb-6 font-display text-2xl font-bold">
                 Responses ({post.comments?.length || 0})
               </h3>
 
               {user ? (
-                <form
-                  onSubmit={handleCommentSubmit}
-                  style={{ marginBottom: "3rem" }}
-                >
+                <form onSubmit={handleCommentSubmit} className="mb-10">
                   <textarea
-                    className="input-field"
-                    style={{
-                      minHeight: "100px",
-                      resize: "vertical",
-                      marginBottom: "1rem",
-                    }}
-                    placeholder="What are your thoughts?"
+                    rows={3}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    rows={3}
-                  ></textarea>
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <Button type="submit" variant="primary">
-                      Respond
-                    </Button>
+                    placeholder="Share a thoughtful response…"
+                    className="mb-3 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                  <div className="flex justify-end">
+                    <ProgressMorphButton isLoading={isSubmittingComment} loadingText="Posting…">
+                      Publish Response
+                    </ProgressMorphButton>
                   </div>
                 </form>
               ) : (
-                <div
-                  className="glass"
-                  style={{
-                    padding: "2rem",
-                    borderRadius: "1rem",
-                    textAlign: "center",
-                    marginBottom: "3rem",
-                  }}
-                >
-                  <p
-                    style={{
-                      marginBottom: "1rem",
-                      color: "var(--color-text-muted)",
-                    }}
+                <div className="surface-card mb-10 rounded-2xl p-6 text-center">
+                  <p className="mb-3 text-sm text-[var(--text-muted)]">Sign in to join the conversation.</p>
+                  <Link
+                    to="/login"
+                    className="inline-flex rounded-full border border-[var(--border-strong)] px-5 py-2 text-xs font-semibold hover:border-[var(--accent-primary)]"
                   >
-                    Join the conversation
-                  </p>
-                  <Link to="/login" className="btn-ghost">
-                    Log in to comment
+                    Sign In
                   </Link>
                 </div>
               )}
 
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "2rem",
-                }}
-              >
-                {post.comments
-                  ?.slice()
-                  .reverse()
-                  .map((comment) => {
-                    const isCommentAuthor =
-                      getUserId(user) === (comment.user?._id || comment.user?.id) ||
-                      (user?.username && user.username === comment.user?.username);
-                    const isAdminOrOwner = user?.role === "admin" || user?.role === "owner";
+              <div className="flex flex-col gap-4">
+                <AnimatePresence>
+                  {post.comments
+                    ?.slice()
+                    .reverse()
+                    .map((comment) => {
+                      const isCommentAuthor =
+                        getUserId(user) === (comment.user?._id || comment.user?.id) ||
+                        (user?.username && user.username === comment.user?.username);
+                      const isStaff = user?.role === 'admin' || user?.role === 'owner';
 
-                    return (
-                      <div
-                        key={comment._id}
-                        style={{
-                          paddingBottom: "2rem",
-                          borderBottom: "1px solid rgba(255,255,255,0.05)",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            marginBottom: "1rem",
-                          }}
+                      return (
+                        <ParticleDisintegrate
+                          key={comment._id}
+                          disintegrating={disintegratingCommentId === comment._id}
+                          onComplete={() => executeDeleteComment(comment._id)}
                         >
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "1rem",
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: "40px",
-                                height: "40px",
-                                borderRadius: "50%",
-                                background: "var(--color-primary)",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontWeight: "bold",
-                              }}
-                            >
-                              {comment.user?.username
-                                ? comment.user.username.charAt(0).toUpperCase()
-                                : "?"}
-                            </div>
-                            <div>
-                              <div style={{ fontWeight: 600 }}>
-                                {comment.user?.username || "Unknown"}
+                          <div className="surface-card rounded-2xl p-5">
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] font-mono-tech text-xs font-bold text-[var(--accent-primary)]">
+                                  {comment.user?.username?.charAt(0).toUpperCase() || '?'}
+                                </div>
+                                <div>
+                                  <div className="text-sm font-semibold">
+                                    {comment.user?.username || 'Unknown'}
+                                  </div>
+                                  <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+                                    {comment.createdAt
+                                      ? format(new Date(comment.createdAt), 'MMM d, yyyy')
+                                      : 'Just now'}
+                                  </div>
+                                </div>
                               </div>
-                              <div
-                                style={{
-                                  fontSize: "0.875rem",
-                                  color: "var(--color-text-muted)",
-                                }}
-                              >
-                                {comment.createdAt
-                                  ? format(
-                                      new Date(comment.createdAt),
-                                      "MMM d, yyyy",
-                                    )
-                                  : "Just now"}
+
+                              <div className="flex items-center gap-2">
+                                {isCommentAuthor && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditComment(comment._id, comment.text)}
+                                    title="Edit comment"
+                                    className="cursor-pointer rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                                  >
+                                    <Edit2 size={14} />
+                                  </button>
+                                )}
+                                {(isStaff || isCommentAuthor) && (
+                                  <HoldToConfirmButton
+                                    durationMs={750}
+                                    holdLabel="Deleting…"
+                                    onConfirm={() => setDisintegratingCommentId(comment._id)}
+                                    className="px-2.5 py-1 text-[11px]"
+                                  >
+                                    <Trash2 size={12} /> Hold
+                                  </HoldToConfirmButton>
+                                )}
                               </div>
                             </div>
+
+                            <p className="text-sm leading-relaxed text-[var(--text-primary)]/90">
+                              {comment.text}
+                            </p>
                           </div>
-                          <div style={{ display: "flex", gap: "0.5rem" }}>
-                            {isCommentAuthor && (
-                              <button
-                                onClick={() =>
-                                  handleEditComment(comment._id, comment.text)
-                                }
-                                style={{
-                                  background: "none",
-                                  border: "none",
-                                  color: "var(--color-text-muted)",
-                                  cursor: "pointer",
-                                  padding: "0.25rem",
-                                }}
-                                title="Edit Comment"
-                              >
-                                <Edit2 size={16} />
-                              </button>
-                            )}
-                            {(isAdminOrOwner || isCommentAuthor) && (
-                              <button
-                                onClick={() => handleDeleteComment(comment._id)}
-                                style={{
-                                  background: "none",
-                                  border: "none",
-                                  color: "var(--color-error)",
-                                  cursor: "pointer",
-                                  padding: "0.25rem",
-                                }}
-                                title="Delete Comment"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <p
-                          style={{
-                            color: "var(--color-text)",
-                            lineHeight: 1.6,
-                          }}
-                        >
-                          {comment.text}
-                        </p>
-                      </div>
-                    );
-                  })}
+                        </ParticleDisintegrate>
+                      );
+                    })}
+                </AnimatePresence>
               </div>
             </section>
-          </main>
-        </div>
-      </motion.article>
+          </div>
+        </motion.article>
+      </ParticleDisintegrate>
 
-      <style>{`
-                @media (min-width: 1024px) {
-                    .reader-desktop-actions { display: block !important; }
-                    .reader-mobile-actions { display: none !important; }
-                }
-            `}</style>
+      {/* Image Lightbox */}
+      <AnimatePresence>
+        {zoomedImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setZoomedImage(null)}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
+          >
+            <button
+              type="button"
+              onClick={() => setZoomedImage(null)}
+              aria-label="Close image preview"
+              className="absolute right-5 top-5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+            >
+              <X size={20} />
+            </button>
+            <motion.img
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              src={zoomedImage.src}
+              alt={zoomedImage.alt}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] max-w-[94vw] rounded-2xl bg-[#f4f4f0] object-contain shadow-2xl"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Genie Scroll Floating Dock */}
+      <GenieDock>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.82 }}
+          onClick={handleLike}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--bg-elevated)]"
+          style={{ color: isLiked ? 'var(--status-danger)' : 'var(--text-primary)' }}
+        >
+          <Heart size={16} fill={isLiked ? 'var(--status-danger)' : 'none'} />
+          <span className="font-mono-tech">{likesCount}</span>
+        </motion.button>
+
+        <button
+          type="button"
+          onClick={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+        >
+          <MessageCircle size={16} />
+          <span className="font-mono-tech">{post.comments?.length || 0}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleShare}
+          title="Copy story link"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+        >
+          <Share2 size={15} />
+          <span className="hidden sm:inline">Share</span>
+        </button>
+      </GenieDock>
     </>
   );
 };

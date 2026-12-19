@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ShieldCheck,
   Check,
@@ -8,16 +8,22 @@ import {
   Users,
   UserX,
   Crown,
-} from "lucide-react";
-import api from "../api/axios";
-import { useAuth } from "../context/AuthContext";
-import Button from "../components/ui/Button";
-import { motion, AnimatePresence } from "framer-motion";
-import toast from "react-hot-toast";
+  FileCheck2,
+  RefreshCw,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
+import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+import Button from '../components/ui/Button';
+import TapPillTabs from '../components/motion/TapPillTabs';
+import HoldToConfirmButton from '../components/motion/HoldToConfirmButton';
+import ParticleDisintegrate from '../components/motion/ParticleDisintegrate';
+import ClipReveal from '../components/motion/ClipReveal';
 
 const AdminPanel = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("posts"); // 'posts' or 'users'
+  const [activeTab, setActiveTab] = useState('posts');
   const [pendingPosts, setPendingPosts] = useState([]);
   const [usersList, setUsersList] = useState([]);
   const [stats, setStats] = useState({
@@ -28,25 +34,26 @@ const AdminPanel = () => {
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isUsersLoading, setIsUsersLoading] = useState(false);
+  const [rejectingId, setRejectingId] = useState(null);
 
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
         const [postsRes, statsRes] = await Promise.all([
-          api.get("/get/pendingAprovalPosts"),
-          api.get("/admin/stats"),
+          api.get('/get/pendingAprovalPosts'),
+          api.get('/admin/stats'),
         ]);
         setPendingPosts(postsRes.data?.posts || []);
         if (statsRes.data?.stats) setStats(statsRes.data.stats);
       } catch (err) {
-        console.warn("Backend error", err);
+        console.warn('Backend error', err);
         setPendingPosts([]);
       } finally {
         setIsLoading(false);
       }
     };
 
-    if (user?.role === "admin" || user?.role === "owner") {
+    if (user?.role === 'admin' || user?.role === 'owner') {
       fetchAdminData();
     } else {
       setIsLoading(false);
@@ -56,18 +63,17 @@ const AdminPanel = () => {
   const fetchUsers = async () => {
     setIsUsersLoading(true);
     try {
-      const res = await api.get("/auth/users");
+      const res = await api.get('/auth/users');
       setUsersList(res.data?.users || res.data || []);
-    } catch (err) {
-      console.error("Failed to fetch users:", err);
-      toast.error("Failed to load users");
+    } catch {
+      toast.error('Failed to load users');
     } finally {
       setIsUsersLoading(false);
     }
   };
 
   useEffect(() => {
-    if (activeTab === "users" && usersList.length === 0) {
+    if (activeTab === 'users' && usersList.length === 0) {
       fetchUsers();
     }
   }, [activeTab, usersList.length]);
@@ -75,127 +81,80 @@ const AdminPanel = () => {
   const handleApprove = async (id) => {
     try {
       await api.patch(`/admin/approve/${id}`);
-      setPendingPosts(pendingPosts.filter((p) => p._id !== id));
-      toast.success("Article approved successfully!");
-      // Update stats
+      setPendingPosts((prev) => prev.filter((p) => p._id !== id));
+      toast.success('Article approved and published!');
       setStats((prev) => ({
         ...prev,
         pendingPosts: Math.max(0, prev.pendingPosts - 1),
       }));
-    } catch (err) {
-      console.error("Approve failed", err);
-      toast.error("Failed to approve article");
+    } catch {
+      toast.error('Failed to approve article');
     }
   };
 
-  const handleReject = async (id) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to reject and delete this article?",
-      )
-    )
-      return;
-
+  const executeReject = async (id) => {
     try {
-      // Assuming a reject endpoint or delete endpoint, falling back to UI update
       await api.delete(`/admin/post/${id}`);
-      setPendingPosts(pendingPosts.filter((p) => p._id !== id));
-      toast.success("Article rejected and deleted.");
+      setPendingPosts((prev) => prev.filter((p) => p._id !== id));
+      toast.success('Article rejected and removed.');
       setStats((prev) => ({
         ...prev,
         pendingPosts: Math.max(0, prev.pendingPosts - 1),
+        totalPosts: Math.max(0, prev.totalPosts - 1),
       }));
-    } catch (err) {
-      console.error("Reject failed", err);
-      // Even if API fails, we might want to remove from UI if it was a simulated reject
-      toast.error("Failed to reject article");
+    } catch {
+      toast.error('Failed to reject article');
+    } finally {
+      setRejectingId(null);
     }
   };
 
   const handleMakeAdmin = async (userId) => {
-    if (!window.confirm("Are you sure you want to promote this user to Admin?"))
-      return;
     try {
       await api.patch(`/auth/make-admin/${userId}`);
-      setUsersList(
-        usersList.map((u) => (u._id === userId ? { ...u, role: "admin" } : u)),
-      );
-      toast.success("User promoted to admin!");
+      setUsersList((prev) => prev.map((u) => (u._id === userId ? { ...u, role: 'admin' } : u)));
+      toast.success('User promoted to Admin!');
     } catch (err) {
-      console.error("Failed to promote user:", err);
-      toast.error(err.response?.data?.message || "Failed to promote user");
+      toast.error(err.response?.data?.message || 'Failed to promote user');
     }
   };
 
   const handleRemoveAdmin = async (userId) => {
-    if (!window.confirm("Are you sure you want to remove admin privileges from this user?"))
-      return;
     try {
       await api.patch(`/auth/remove-admin/${userId}`);
-      setUsersList(
-        usersList.map((u) => (u._id === userId ? { ...u, role: "user" } : u)),
-      );
-      toast.success("Admin access removed successfully!");
+      setUsersList((prev) => prev.map((u) => (u._id === userId ? { ...u, role: 'user' } : u)));
+      toast.success('Admin access removed.');
     } catch (err) {
-      console.error("Failed to remove admin:", err);
-      toast.error(err.response?.data?.message || "Failed to remove admin");
+      toast.error(err.response?.data?.message || 'Failed to remove admin');
     }
   };
 
   const handleToggleBan = async (userId, currentStatus) => {
-    const action = currentStatus === "banned" ? "unban" : "ban";
-    if (!window.confirm(`Are you sure you want to ${action} this user?`))
-      return;
+    const isBanned = currentStatus === 'banned';
     try {
-      const endpoint = currentStatus === "banned"
-        ? `/admin/user/${userId}/unban`
-        : `/admin/user/${userId}/ban`;
-
+      const endpoint = isBanned ? `/admin/user/${userId}/unban` : `/admin/user/${userId}/ban`;
       const response = await api.put(endpoint);
       const updatedUser = response.data.user;
-
-      setUsersList(
-        usersList.map((u) =>
-          u._id === userId ? { ...u, status: updatedUser.status } : u
-        ),
+      setUsersList((prev) =>
+        prev.map((u) => (u._id === userId ? { ...u, status: updatedUser.status } : u))
       );
-      toast.success(`User successfully ${action === "ban" ? "banned" : "unbanned"}!`);
+      toast.success(`User ${isBanned ? 'unbanned' : 'banned'}.`);
     } catch (err) {
-      console.error(`Failed to ${action} user:`, err);
-      toast.error(err.response?.data?.message || `Failed to ${action} user`);
+      toast.error(err.response?.data?.message || 'Failed to update user status');
     }
   };
 
-  if (!user || (user.role !== "admin" && user.role !== "owner")) {
+  if (!user || (user.role !== 'admin' && user.role !== 'owner')) {
     return (
-      <div
-        className="container"
-        style={{
-          textAlign: "center",
-          paddingTop: "8rem",
-          paddingBottom: "8rem",
-        }}
-      >
-        <AlertCircle
-          size={48}
-          style={{ margin: "0 auto 1.5rem auto", color: "#ef4444" }}
-        />
-        <h2 style={{ fontSize: "2rem", fontWeight: 700, marginBottom: "1rem" }}>
-          Access Denied
-        </h2>
-        <p
-          style={{
-            color: "var(--color-text-muted)",
-            fontSize: "1.25rem",
-            marginBottom: "2rem",
-          }}
-        >
-          You do not have permission to view this page.
+      <div className="mx-auto max-w-lg px-4 py-24 text-center">
+        <AlertCircle size={48} className="mx-auto mb-4 text-[var(--status-danger)]" />
+        <h2 className="font-display text-3xl font-bold">Access Denied</h2>
+        <p className="mt-2 text-sm text-[var(--text-muted)]">
+          You do not have permission to access the moderation console.
         </p>
         <Link
           to="/"
-          className="btn-primary"
-          style={{ display: "inline-flex", padding: "0.75rem 2rem" }}
+          className="mt-6 inline-flex rounded-full bg-[var(--accent-primary)] px-6 py-2.5 text-sm font-bold text-white"
         >
           Return Home
         </Link>
@@ -203,582 +162,240 @@ const AdminPanel = () => {
     );
   }
 
+  const currentUserId = user?.id || user?._id;
+  const adminTabs = [
+    { key: 'posts', label: 'Moderation Queue', icon: <FileCheck2 size={14} />, count: pendingPosts.length },
+    { key: 'users', label: 'User Management', icon: <Users size={14} />, count: stats.totalUsers },
+  ];
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -30 }}
-      transition={{ duration: 0.5 }}
-      className="container"
-      style={{ paddingTop: "4rem", paddingBottom: "6rem" }}
+      className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "1.5rem",
-          marginBottom: "3rem",
-        }}
-      >
-        <div
-          style={{
-            width: "4rem",
-            height: "4rem",
-            borderRadius: "1rem",
-            background: "rgba(255,255,255,0.05)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            border: "1px solid var(--glass-border)",
-          }}
-        >
-          <ShieldCheck size={32} style={{ color: user?.role === "owner" ? "#a855f7" : "var(--color-primary)" }} />
+      <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)]">
+            <ShieldCheck
+              size={28}
+              style={{ color: user.role === 'owner' ? 'var(--accent-secondary)' : 'var(--accent-primary)' }}
+            />
+          </div>
+          <div>
+            <p className="font-mono-tech text-xs uppercase tracking-widest text-[var(--accent-secondary)]">
+              {user.role === 'owner' ? 'Owner Authority' : 'Moderation Console'}
+            </p>
+            <ClipReveal direction="up" immediate>
+              <h1 className="font-display text-3xl font-bold sm:text-4xl">
+                {user.role === 'owner' ? 'Owner Dashboard' : 'Admin Dashboard'}
+              </h1>
+            </ClipReveal>
+          </div>
         </div>
-        <div>
-          <h1
-            style={{
-              fontSize: "2.5rem",
-              fontWeight: 800,
-              marginBottom: "0.25rem",
-              background: user?.role === "owner" ? "linear-gradient(135deg, #c084f5 0%, #a855f7 100%)" : "none",
-              WebkitBackgroundClip: user?.role === "owner" ? "text" : "border-box",
-              WebkitTextFillColor: user?.role === "owner" ? "transparent" : "inherit",
-              color: user?.role === "owner" ? "transparent" : "inherit",
-            }}
-          >
-            {user?.role === "owner" ? "Owner Dashboard" : "Admin Dashboard"}
-          </h1>
-          <p style={{ color: "var(--color-text-muted)", fontSize: "1.25rem" }}>
-            Review system metrics and manage content and users.
-          </p>
-        </div>
-      </div>
+
+        <TapPillTabs
+          tabs={adminTabs}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          layoutId="admin-tab-pill"
+        />
+      </header>
 
       {/* Stats Grid */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-          gap: "1.5rem",
-          marginBottom: "4rem",
-        }}
-      >
-        <motion.div
-          whileHover={{ y: -5 }}
-          onClick={() => setActiveTab("users")}
-          className="glass"
-          style={{
-            padding: "2rem",
-            borderRadius: "1.5rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-            cursor: "pointer",
-            border:
-              activeTab === "users"
-                ? "2px solid var(--color-primary)"
-                : "1px solid rgba(255,255,255,0.1)",
-          }}
-        >
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, lineHeight: 1 }}>
-            {stats.totalUsers}
-          </div>
-          <div
-            style={{
-              color: "var(--color-text-muted)",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-            }}
+      <div className="mb-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: 'Total Users', value: stats.totalUsers, click: () => setActiveTab('users') },
+          { label: 'Total Posts', value: stats.totalPosts },
+          {
+            label: 'Pending Review',
+            value: stats.pendingPosts,
+            highlight: stats.pendingPosts > 0,
+            click: () => setActiveTab('posts'),
+          },
+          { label: 'Total Comments', value: stats.totalComments },
+        ].map((metric) => (
+          <motion.div
+            key={metric.label}
+            whileHover={{ y: -4 }}
+            onClick={metric.click}
+            className={`surface-card rounded-3xl p-6 ${metric.click ? 'cursor-pointer' : ''}`}
           >
-            Total Users
-          </div>
-        </motion.div>
-
-        <motion.div
-          whileHover={{ y: -5 }}
-          className="glass"
-          style={{
-            padding: "2rem",
-            borderRadius: "1.5rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-          }}
-        >
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, lineHeight: 1 }}>
-            {stats.totalPosts}
-          </div>
-          <div
-            style={{
-              color: "var(--color-text-muted)",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-            }}
-          >
-            Total Posts
-          </div>
-        </motion.div>
-
-        <motion.div
-          whileHover={{ y: -5 }}
-          onClick={() => setActiveTab("posts")}
-          className="glass"
-          style={{
-            padding: "2rem",
-            borderRadius: "1.5rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-            cursor: "pointer",
-            border:
-              activeTab === "posts"
-                ? "2px solid var(--color-primary)"
-                : "1px solid rgba(255,255,255,0.1)",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "2.5rem",
-              fontWeight: 800,
-              lineHeight: 1,
-              color: stats.pendingPosts > 0 ? "#eab308" : "inherit",
-            }}
-          >
-            {stats.pendingPosts}
-          </div>
-          <div
-            style={{
-              color: "var(--color-text-muted)",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-            }}
-          >
-            Pending Review
-          </div>
-        </motion.div>
-
-        <motion.div
-          whileHover={{ y: -5 }}
-          className="glass"
-          style={{
-            padding: "2rem",
-            borderRadius: "1.5rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-          }}
-        >
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, lineHeight: 1 }}>
-            {stats.totalComments}
-          </div>
-          <div
-            style={{
-              color: "var(--color-text-muted)",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-            }}
-          >
-            Total Comments
-          </div>
-        </motion.div>
+            <div
+              className="font-display text-3xl font-bold sm:text-4xl"
+              style={{ color: metric.highlight ? 'var(--status-warning)' : 'var(--text-primary)' }}
+            >
+              {metric.value}
+            </div>
+            <div className="mt-1 font-mono-tech text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              {metric.label}
+            </div>
+          </motion.div>
+        ))}
       </div>
 
-      <div
-        style={{
-          marginBottom: "2rem",
-          borderBottom: "1px solid rgba(255,255,255,0.1)",
-          paddingBottom: "1rem",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <h2 style={{ fontSize: "1.5rem", fontWeight: 700 }}>
-          {activeTab === "posts" ? "Moderation Queue" : "User Management"}
+      {/* Tab Content */}
+      <div className="mb-6 flex items-center justify-between border-b border-[var(--border-hairline)] pb-4">
+        <h2 className="font-display text-2xl font-bold">
+          {activeTab === 'posts' ? 'Pending Submissions' : 'Community Directory'}
         </h2>
-        {activeTab === "users" && (
+        {activeTab === 'users' && (
           <Button
-            size="sm"
             variant="outline"
+            size="sm"
             onClick={fetchUsers}
             disabled={isUsersLoading}
+            icon={<RefreshCw size={13} className={isUsersLoading ? 'animate-spin' : ''} />}
           >
-            Refresh Users
+            Refresh
           </Button>
         )}
       </div>
 
-      <div style={{ minHeight: "400px" }}>
-        {activeTab === "posts" ? (
-          isLoading ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: "4rem 0",
-                color: "var(--color-text-muted)",
-              }}
-            >
-              Loading pending queue...
-            </div>
-          ) : pendingPosts.length > 0 ? (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(350px, 1fr))",
-                gap: "2rem",
-              }}
-            >
-              <AnimatePresence>
-                {pendingPosts.map((post, i) => (
-                  <motion.div
-                    layout
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.9,
-                      transition: { duration: 0.2 },
-                    }}
-                    transition={{ duration: 0.4, delay: i * 0.1 }}
-                    key={post._id}
-                    className="glass"
-                    style={{
-                      padding: "1.5rem",
-                      borderRadius: "1.5rem",
-                      display: "flex",
-                      flexDirection: "column",
-                    }}
+      {activeTab === 'posts' ? (
+        isLoading ? (
+          <div className="py-16 text-center text-sm text-[var(--text-muted)]">Loading pending queue…</div>
+        ) : pendingPosts.length > 0 ? (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <AnimatePresence>
+              {pendingPosts.map((post) => (
+                <motion.div key={post._id} layout exit={{ opacity: 0, scale: 0.92 }}>
+                  <ParticleDisintegrate
+                    disintegrating={rejectingId === post._id}
+                    onComplete={() => executeReject(post._id)}
                   >
-                    <div
-                      style={{
-                        borderBottom: "1px solid rgba(255,255,255,0.1)",
-                        paddingBottom: "1rem",
-                        marginBottom: "1rem",
-                        display: "flex",
-                        gap: "1rem",
-                        alignItems: "flex-start",
-                      }}
-                    >
-                      {post.image || post.coverImage ? (
-                        <div
-                          style={{
-                            width: "80px",
-                            height: "80px",
-                            flexShrink: 0,
-                            borderRadius: "0.75rem",
-                            overflow: "hidden",
-                          }}
-                        >
+                    <div className="surface-card flex h-full flex-col rounded-3xl p-6">
+                      <div className="mb-4 flex items-start gap-4 border-b border-[var(--border-hairline)] pb-4">
+                        {(post.image || post.coverImage) && (
                           <img
                             src={post.image || post.coverImage}
-                            alt="Cover"
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "cover",
-                            }}
+                            alt={post.title}
+                            className="h-20 w-20 shrink-0 rounded-2xl object-cover"
                           />
-                        </div>
-                      ) : null}
-                      <div>
-                        <h3
-                          style={{
-                            fontSize: "1.25rem",
-                            fontWeight: 700,
-                            marginBottom: "0.5rem",
-                            lineHeight: 1.4,
-                          }}
-                        >
-                          {post.title}
-                        </h3>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.5rem",
-                            fontSize: "0.875rem",
-                            color: "var(--color-text-muted)",
-                          }}
-                        >
-                          <span>
-                            By{" "}
-                            <span style={{ color: "var(--color-text)" }}>
-                              {post.author?.username || "Unknown"}
-                            </span>
-                          </span>
-                          <span>&middot;</span>
-                          <span>
+                        )}
+                        <div className="min-w-0">
+                          <h3 className="font-display text-xl font-bold leading-snug">{post.title}</h3>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                            By <span className="font-semibold text-[var(--text-primary)]">{post.author?.username || 'Unknown'}</span>
+                            {' · '}
                             {new Date(post.createdAt).toLocaleDateString()}
-                          </span>
+                          </p>
                         </div>
                       </div>
-                    </div>
 
-                    <div
-                      style={{
-                        color: "var(--color-text-muted)",
-                        fontSize: "0.925rem",
-                        lineHeight: 1.6,
-                        flexGrow: 1,
-                        marginBottom: "1.5rem",
-                      }}
-                    >
-                      {(post.content || "").replace(/<[^>]+>/g, "").substring(0, 120) || "No content available."}
-                      ...
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "1rem",
-                        marginTop: "auto",
-                      }}
-                    >
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleReject(post._id)}
-                        style={{
-                          flex: 1,
-                          color: "#ef4444",
-                          borderColor: "#ef4444",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <X size={16} style={{ marginRight: "6px" }} /> Reject
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleApprove(post._id)}
-                        style={{ flex: 1, justifyContent: "center" }}
-                      >
-                        <Check size={16} style={{ marginRight: "6px" }} />{" "}
-                        Approve
-                      </Button>
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-            </div>
-          ) : (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="glass"
-              style={{
-                textAlign: "center",
-                padding: "6rem 2rem",
-                borderRadius: "2rem",
-              }}
-            >
-              <ShieldCheck
-                size={64}
-                style={{ color: "#22c55e", margin: "0 auto 1.5rem auto" }}
-              />
-              <h3
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: 700,
-                  marginBottom: "0.5rem",
-                }}
-              >
-                All caught up!
-              </h3>
-              <p
-                style={{
-                  color: "var(--color-text-muted)",
-                  fontSize: "1.125rem",
-                }}
-              >
-                There are no articles currently waiting for your review.
-              </p>
-            </motion.div>
-          )
-        ) : // Users Tab Content
-          isUsersLoading ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: "4rem 0",
-                color: "var(--color-text-muted)",
-              }}
-            >
-              Loading users...
-            </div>
-          ) : usersList.length > 0 ? (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-                gap: "1.5rem",
-              }}
-            >
-              {usersList.map((usr) => (
-                <motion.div
-                  key={usr._id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="glass"
-                  style={{
-                    padding: "1.5rem",
-                    borderRadius: "1rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    border: usr.status === "banned"
-                      ? "1px solid rgba(239, 68, 68, 0.3)"
-                      : "1px solid rgba(255,255,255,0.1)",
-                    opacity: usr.status === "banned" ? 0.7 : 1,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "1rem",
-                      marginBottom: "1rem",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: "3rem",
-                        height: "3rem",
-                        borderRadius: "50%",
-                        background: "var(--glass-bg)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {usr.profilePicture ? (
-                        <img
-                          src={usr.profilePicture}
-                          alt={usr.username}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            borderRadius: "50%",
-                            objectFit: "cover",
-                          }}
-                        />
-                      ) : (
-                        <Users
-                          size={20}
-                          style={{ color: "var(--color-text-muted)" }}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <h3
-                        style={{
-                          fontSize: "1.125rem",
-                          fontWeight: 700,
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.5rem",
-                        }}
-                      >
-                        {usr.username}
-                        {usr.role === "owner" && (
-                          <Crown
-                            size={14}
-                            style={{ color: "#a855f7" }}
-                            title="Owner"
-                          />
-                        )}
-                        {usr.role === "admin" && (
-                          <Crown
-                            size={14}
-                            style={{ color: "#eab308" }}
-                            title="Admin"
-                          />
-                        )}
-                      </h3>
-                      <p
-                        style={{
-                          color: "var(--color-text-muted)",
-                          fontSize: "0.875rem",
-                        }}
-                      >
-                        {usr.email}
+                      <p className="mb-6 flex-1 text-sm leading-relaxed text-[var(--text-muted)]">
+                        {(post.content || '').replace(/<[^>]+>/g, '').slice(0, 140) || 'No preview available.'}…
                       </p>
-                    </div>
-                  </div>
 
-                  <div
-                    style={{ display: "flex", gap: "0.5rem", marginTop: "auto" }}
-                  >
-                    {usr.role === "user" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleMakeAdmin(usr._id)}
-                        style={{ flex: 1, fontSize: "0.8rem", padding: "0.5rem" }}
-                      >
-                        <Crown size={14} style={{ marginRight: "4px" }} /> Make
-                        Admin
-                      </Button>
-                    )}
-                    {user?.role === "owner" && usr.role === "admin" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleRemoveAdmin(usr._id)}
-                        style={{ flex: 1, fontSize: "0.8rem", padding: "0.5rem", color: "#f97316", borderColor: "#f97316" }}
-                      >
-                        <UserX size={14} style={{ marginRight: "4px" }} /> Remove Admin
-                      </Button>
-                    )}
-                    {usr._id !== (user?.id || user?._id) && usr.role !== "owner" && (
-                      <Button
-                        variant={usr.status === "banned" ? "primary" : "outline"}
-                        size="sm"
-                        onClick={() => handleToggleBan(usr._id, usr.status)}
-                        style={{
-                          flex: 1,
-                          fontSize: "0.8rem",
-                          padding: "0.5rem",
-                          color: usr.status === "banned" ? "inherit" : "#ef4444",
-                          borderColor: usr.status === "banned" ? "transparent" : "#ef4444",
-                        }}
-                      >
-                        {usr.status === "banned" ? (
-                          <>
-                            <Check size={14} style={{ marginRight: "4px" }} />{" "}
-                            Unban User
-                          </>
-                        ) : (
-                          <>
-                            <UserX size={14} style={{ marginRight: "4px" }} /> Ban
-                            User
-                          </>
-                        )}
-                      </Button>
-                    )}
-                  </div>
+                      <div className="flex items-center gap-3">
+                        <HoldToConfirmButton
+                          durationMs={900}
+                          holdLabel="Rejecting…"
+                          onConfirm={() => setRejectingId(post._id)}
+                          className="flex-1"
+                        >
+                          <X size={14} /> Hold to Reject
+                        </HoldToConfirmButton>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleApprove(post._id)}
+                          className="flex-1"
+                          icon={<Check size={14} />}
+                        >
+                          Approve
+                        </Button>
+                      </div>
+                    </div>
+                  </ParticleDisintegrate>
                 </motion.div>
               ))}
-            </div>
-          ) : (
+            </AnimatePresence>
+          </div>
+        ) : (
+          <div className="surface-card rounded-3xl py-16 text-center">
+            <ShieldCheck size={48} className="mx-auto mb-3 text-[var(--status-success)]" />
+            <h3 className="font-display text-2xl font-bold">Queue is clear</h3>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">No articles are waiting for moderation.</p>
+          </div>
+        )
+      ) : isUsersLoading ? (
+        <div className="py-16 text-center text-sm text-[var(--text-muted)]">Loading users…</div>
+      ) : usersList.length > 0 ? (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {usersList.map((usr) => (
             <div
+              key={usr._id}
+              className="surface-card flex flex-col justify-between rounded-3xl p-5"
               style={{
-                textAlign: "center",
-                padding: "4rem 0",
-                color: "var(--color-text-muted)",
+                borderColor: usr.status === 'banned' ? 'rgba(239, 68, 68, 0.35)' : undefined,
+                opacity: usr.status === 'banned' ? 0.78 : 1,
               }}
             >
-              No users found.
+              <div className="mb-4 flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] font-mono-tech text-sm font-bold text-[var(--accent-primary)]">
+                  {usr.username?.charAt(0).toUpperCase() || 'U'}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <span className="truncate">{usr.username}</span>
+                    {usr.role === 'owner' && <Crown size={14} className="shrink-0 text-[var(--accent-secondary)]" />}
+                    {usr.role === 'admin' && <Crown size={14} className="shrink-0 text-[var(--accent-primary)]" />}
+                  </div>
+                  <p className="truncate text-xs text-[var(--text-muted)]">{usr.email}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {usr.role === 'user' && (
+                  <HoldToConfirmButton
+                    variant="primary"
+                    durationMs={850}
+                    holdLabel="Promoting…"
+                    onConfirm={() => handleMakeAdmin(usr._id)}
+                    className="flex-1"
+                  >
+                    <Crown size={13} /> Hold: Make Admin
+                  </HoldToConfirmButton>
+                )}
+
+                {user.role === 'owner' && usr.role === 'admin' && (
+                  <HoldToConfirmButton
+                    durationMs={850}
+                    holdLabel="Demoting…"
+                    onConfirm={() => handleRemoveAdmin(usr._id)}
+                    className="flex-1"
+                  >
+                    <UserX size={13} /> Hold: Remove Admin
+                  </HoldToConfirmButton>
+                )}
+
+                {usr._id !== currentUserId && usr.role !== 'owner' && (
+                  <HoldToConfirmButton
+                    variant={usr.status === 'banned' ? 'primary' : 'danger'}
+                    durationMs={950}
+                    holdLabel={usr.status === 'banned' ? 'Unbanning…' : 'Banning…'}
+                    onConfirm={() => handleToggleBan(usr._id, usr.status)}
+                    className="flex-1"
+                  >
+                    {usr.status === 'banned' ? (
+                      <>
+                        <Check size={13} /> Hold: Unban
+                      </>
+                    ) : (
+                      <>
+                        <UserX size={13} /> Hold: Ban
+                      </>
+                    )}
+                  </HoldToConfirmButton>
+                )}
+              </div>
             </div>
-          )}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="py-16 text-center text-sm text-[var(--text-muted)]">No users found.</div>
+      )}
     </motion.div>
   );
 };

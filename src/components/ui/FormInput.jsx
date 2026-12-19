@@ -1,55 +1,46 @@
 import React, { forwardRef, useId } from 'react';
-import './ui.css'; // Shared UI CSS
+import { cn } from '../../utils/cn';
 
-const FormInput = forwardRef(({
-    label,
-    error,
-    id,
-    helperText,
-    type = 'text',
-    className = '',
-    ...props
-}, ref) => {
+const FormInput = forwardRef(
+  ({ label, error, id, helperText, type = 'text', className = '', inputClassName = '', ...props }, ref) => {
     const generatedId = useId();
     const inputId = id || generatedId;
     const isTextarea = type === 'textarea';
 
-    return (
-        <div className={`form-group ${className}`}>
-            {label && (
-                <label htmlFor={inputId} className="input-label">
-                    {label}
-                </label>
-            )}
-
-            <div className="input-wrapper" style={{ position: 'relative' }}>
-                {isTextarea ? (
-                    <textarea
-                        id={inputId}
-                        ref={ref}
-                        className={`input-field ${error ? 'input-error' : ''}`}
-                        style={{ minHeight: '120px', resize: 'vertical' }}
-                        {...props}
-                    />
-                ) : (
-                    <input
-                        id={inputId}
-                        type={type}
-                        ref={ref}
-                        className={`input-field ${error ? 'input-error' : ''}`}
-                        {...props}
-                    />
-                )}
-            </div>
-
-            {(error || helperText) && (
-                <div style={{ fontSize: '0.75rem', marginTop: '0.25rem', color: error ? 'var(--color-error)' : 'var(--color-text-muted)' }}>
-                    {error || helperText}
-                </div>
-            )}
-        </div>
+    const baseFieldClasses = cn(
+      'w-full rounded-2xl border bg-[var(--bg-elevated)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/70 transition-all focus:border-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-soft)]',
+      error ? 'border-[var(--status-danger)]' : 'border-[var(--border-hairline)]',
+      inputClassName
     );
-});
+
+    return (
+      <div className={cn('mb-5 flex flex-col', className)}>
+        {label && (
+          <label htmlFor={inputId} className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            {label}
+          </label>
+        )}
+
+        {isTextarea ? (
+          <textarea
+            id={inputId}
+            ref={ref}
+            className={cn(baseFieldClasses, 'min-h-[140px] resize-y leading-relaxed')}
+            {...props}
+          />
+        ) : (
+          <input id={inputId} type={type} ref={ref} className={baseFieldClasses} {...props} />
+        )}
+
+        {(error || helperText) && (
+          <p className={cn('mt-1.5 text-xs', error ? 'text-[var(--status-danger)]' : 'text-[var(--text-muted)]')}>
+            {error || helperText}
+          </p>
+        )}
+      </div>
+    );
+  }
+);
 
 FormInput.displayName = 'FormInput';
 
