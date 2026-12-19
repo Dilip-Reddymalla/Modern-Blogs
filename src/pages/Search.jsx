@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import PostCard from '../components/ui/PostCard';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -31,9 +31,7 @@ const Search = () => {
             try {
                 let response;
                 if (currentType === 'tag') {
-                    // For multiple tags (e.g., "tech, design"), backend array matching usually expects the raw string or specific formatting.
-                    // We'll pass the exact query here, stripped of extra spaces.
-                    const formattedTagQuery = currentQuery.split(',').map(t => t.trim()).join(',');
+                    const formattedTagQuery = currentQuery.split(',').map(t => t.trim()).filter(Boolean).join(',');
                     response = await api.get(`/get/postByTag/${encodeURIComponent(formattedTagQuery)}`);
                 } else {
                     response = await api.get(`/get/search?query=${encodeURIComponent(currentQuery)}`);
@@ -49,6 +47,13 @@ const Search = () => {
 
         fetchResults();
     }, [currentQuery, currentType]);
+
+    const handleTypeChange = (newType) => {
+        setSearchType(newType);
+        if (currentQuery.trim()) {
+            setSearchParams({ q: currentQuery, type: newType });
+        }
+    };
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -75,7 +80,8 @@ const Search = () => {
 
                 <div style={{ maxWidth: '600px', margin: '0 auto 1.5rem', display: 'flex', gap: '1rem', justifyContent: 'center' }}>
                     <button 
-                        onClick={() => setSearchType('title')}
+                        type="button"
+                        onClick={() => handleTypeChange('title')}
                         style={{
                             padding: '0.5rem 1.5rem', borderRadius: '9999px', fontWeight: 600, fontSize: '0.875rem',
                             background: searchType === 'title' ? 'var(--color-primary)' : 'rgba(255,255,255,0.05)',
@@ -87,7 +93,8 @@ const Search = () => {
                         Title & Content
                     </button>
                     <button 
-                        onClick={() => setSearchType('tag')}
+                        type="button"
+                        onClick={() => handleTypeChange('tag')}
                         style={{
                             padding: '0.5rem 1.5rem', borderRadius: '9999px', fontWeight: 600, fontSize: '0.875rem',
                             background: searchType === 'tag' ? 'var(--color-primary)' : 'rgba(255,255,255,0.05)',

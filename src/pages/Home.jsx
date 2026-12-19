@@ -48,7 +48,7 @@ const Home = () => {
                         style={{ textAlign: 'center', marginBottom: '4rem', maxWidth: '800px', margin: '0 auto 4rem auto' }}
                     >
                         <h1 style={{ fontSize: 'clamp(2.5rem, 5vw, 4.5rem)', fontWeight: 800, lineHeight: 1.1, marginBottom: '1.5rem', letterSpacing: '-0.02em' }}>
-                            Latest F1 news, articles & <span className="text-gradient">insights.</span>
+                            Modern stories, articles & <span className="text-gradient">insights.</span>
                         </h1>
                         <p style={{ fontSize: '1.25rem', color: 'var(--color-text-muted)', lineHeight: 1.6 }}>
                             Discover the latest insights from our community of writers, thinkers, and creators.

@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { ImagePlus, Send } from 'lucide-react';
 import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
 import FormInput from '../components/ui/FormInput';
 import Button from '../components/ui/Button';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 
+const escapeHtml = (text) =>
+    text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
 const CreatePost = () => {
+    const { user, isLoading: authLoading } = useAuth();
     const [formData, setFormData] = useState({
         title: '',
         tags: '',
@@ -18,6 +28,10 @@ const CreatePost = () => {
 
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
+
+    if (!authLoading && !user) {
+        return <Navigate to="/login" replace />;
+    }
 
     const handleInputChange = (e) => {
         setFormData({ ...formData, [e.target.id]: e.target.value });
@@ -44,7 +58,8 @@ const CreatePost = () => {
         try {
             const data = new FormData();
             data.append('title', formData.title);
-            data.append('content', `<p>${formData.content.replace(/\n/g, '</p><p>')}</p>`); 
+            const safeParagraphs = escapeHtml(formData.content).replace(/\n/g, '</p><p>');
+            data.append('content', `<p>${safeParagraphs}</p>`);
 
             if (formData.tags) {
                 const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(Boolean);
@@ -124,13 +139,6 @@ const CreatePost = () => {
                             {imagePreview ? (
                                 <div style={{ width: '100%', height: '100%', position: 'relative' }}>
                                     <img src={imagePreview} alt="Cover Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                    <div style={{ 
-                                        position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', 
-                                        alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 600,
-                                        opacity: 0, transition: 'opacity 0.2s', ':hover': { opacity: 1 }
-                                    }}>
-                                        Change Image
-                                    </div>
                                 </div>
                             ) : (
                                 <div style={{ 

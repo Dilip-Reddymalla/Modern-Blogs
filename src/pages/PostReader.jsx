@@ -16,6 +16,42 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { motion, useScroll, useSpring } from "framer-motion";
 import Button from "../components/ui/Button";
 
+const getUserId = (currentUser) => currentUser?._id || currentUser?.id;
+
+const getLikesCount = (postData) => {
+  if (typeof postData?.likesCount === "number") return postData.likesCount;
+  if (Array.isArray(postData?.likes)) return postData.likes.length;
+  return 0;
+};
+
+const hasUserLikedPost = (postData, currentUser) => {
+  if (typeof postData?.userLiked === "boolean") return postData.userLiked;
+  if (typeof postData?.isLiked === "boolean") return postData.isLiked;
+
+  const userId = getUserId(currentUser);
+  if (!userId || !Array.isArray(postData?.likes)) return false;
+
+  return postData.likes.some((likeEntry) => {
+    if (!likeEntry) return false;
+    if (typeof likeEntry === "string") return likeEntry === userId;
+    return likeEntry._id === userId || likeEntry.id === userId;
+  });
+};
+
+const htmlToPlainText = (html = "") =>
+  html
+    .replace(/<\/p>\s*<p>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "");
+
+const escapeHtml = (text) =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
 const PostReader = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -25,28 +61,9 @@ const PostReader = () => {
   const [likesCount, setLikesCount] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
   const [commentText, setCommentText] = useState("");
-
-  const getUserId = (currentUser) => currentUser?._id || currentUser?.id;
-
-  const getLikesCount = (postData) => {
-    if (typeof postData?.likesCount === "number") return postData.likesCount;
-    if (Array.isArray(postData?.likes)) return postData.likes.length;
-    return 0;
-  };
-
-  const hasUserLikedPost = (postData, currentUser) => {
-    if (typeof postData?.userLiked === "boolean") return postData.userLiked;
-    if (typeof postData?.isLiked === "boolean") return postData.isLiked;
-
-    const userId = getUserId(currentUser);
-    if (!userId || !Array.isArray(postData?.likes)) return false;
-
-    return postData.likes.some((likeEntry) => {
-      if (!likeEntry) return false;
-      if (typeof likeEntry === "string") return likeEntry === userId;
-      return likeEntry._id === userId || likeEntry.id === userId;
-    });
-  };
+  const [isEditingPost, setIsEditingPost] = useState(false);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({ title: "", content: "", tags: "" });
 
   // Reading progress bar setup
   const { scrollYProgress } = useScroll();
@@ -75,7 +92,7 @@ const PostReader = () => {
   }, [slug, user]);
 
   const handleLike = async () => {
-    if (!user) return alert("Please login to like this post");
+    if (!user) return toast.error("Please login to like this post");
 
     setIsLiked(!isLiked);
     setLikesCount((prev) => (isLiked ? prev - 1 : prev + 1));
@@ -91,7 +108,7 @@ const PostReader = () => {
 
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
-    if (!user) return alert("Please login to comment");
+    if (!user) return toast.error("Please login to comment");
     if (!commentText.trim()) return;
 
     try {
@@ -119,7 +136,7 @@ const PostReader = () => {
   const handleDeletePost = async () => {
     if (!window.confirm("Are you sure you want to delete this post?")) return;
     try {
-      if (user?.role === "admin") {
+      if (user?.role === "admin" || user?.role === "owner") {
         await api.delete(`/admin/post/${post._id}`);
       } else {
         await api.delete(`/create/post/${post._id}`);
@@ -132,7 +149,55 @@ const PostReader = () => {
   };
 
   const handleEditPost = () => {
-    toast.error("Edit post feature is not active yet.");
+    setEditForm({
+      title: post.title || "",
+      content: htmlToPlainText(post.content || ""),
+      tags: Array.isArray(post.tags) ? post.tags.join(", ") : "",
+    });
+    setIsEditingPost(true);
+  };
+
+  const handleSavePostEdit = async (e) => {
+    e.preventDefault();
+    if (!editForm.title.trim() || !editForm.content.trim()) {
+      toast.error("Title and content are required.");
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      const payload = {
+        title: editForm.title.trim(),
+        content: `<p>${escapeHtml(editForm.content).replace(/\n/g, "</p><p>")}</p>`,
+        tags: editForm.tags.split(",").map((t) => t.trim()).filter(Boolean),
+      };
+      const res = await api.put(`/create/post/${post._id}`, payload);
+      const updated = res.data?.post;
+      toast.success("Post updated!");
+      setIsEditingPost(false);
+      if (updated?.slug && updated.slug !== slug) {
+        navigate(`/post/${updated.slug}`, { replace: true });
+      } else if (updated) {
+        setPost((prev) => ({
+          ...prev,
+          title: updated.title,
+          content: updated.content,
+          tags: updated.tags,
+        }));
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update post");
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Link copied to clipboard!");
+    } catch {
+      toast.error("Could not copy link");
+    }
   };
 
   const handleDeleteComment = async (commentId) => {
@@ -295,7 +360,9 @@ const PostReader = () => {
           </div>
 
           {(user?.role === "admin" ||
-            user?.username === post.author?.username) && (
+            user?.role === "owner" ||
+            getUserId(user) === (post.author?._id || post.author?.id) ||
+            (user?.username && user.username === post.author?.username)) && (
             <div
               style={{
                 display: "flex",
@@ -304,7 +371,8 @@ const PostReader = () => {
                 marginTop: "2rem",
               }}
             >
-              {user?.username === post.author?.username && (
+              {(getUserId(user) === (post.author?._id || post.author?.id) ||
+                (user?.username && user.username === post.author?.username)) && (
                 <button
                   onClick={handleEditPost}
                   style={{
@@ -445,6 +513,8 @@ const PostReader = () => {
                 }}
               ></div>
               <button
+                onClick={handleShare}
+                title="Copy link"
                 style={{
                   background: "none",
                   border: "none",
@@ -468,15 +538,54 @@ const PostReader = () => {
           </aside>
 
           <main style={{ flexGrow: 1, maxWidth: "720px" }}>
-            {/* HTML rendered content */}
-            <div
-              style={{
-                color: "var(--color-text)",
-                fontSize: "1.125rem",
-                lineHeight: 1.8,
-              }}
-              dangerouslySetInnerHTML={{ __html: post.content }}
-            />
+            {isEditingPost ? (
+              <form
+                onSubmit={handleSavePostEdit}
+                className="glass"
+                style={{ padding: "2rem", borderRadius: "1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem", marginBottom: "2rem" }}
+              >
+                <h3 style={{ fontSize: "1.25rem", fontWeight: 700 }}>Edit Post</h3>
+                <input
+                  type="text"
+                  className="input-field"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, title: e.target.value }))}
+                  placeholder="Title"
+                />
+                <input
+                  type="text"
+                  className="input-field"
+                  value={editForm.tags}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, tags: e.target.value }))}
+                  placeholder="Tags (comma separated)"
+                />
+                <textarea
+                  className="input-field"
+                  rows={10}
+                  value={editForm.content}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, content: e.target.value }))}
+                  placeholder="Content"
+                />
+                <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end" }}>
+                  <Button type="button" variant="ghost" onClick={() => setIsEditingPost(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" isLoading={isSavingEdit}>
+                    Save Changes
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              /* HTML rendered content */
+              <div
+                style={{
+                  color: "var(--color-text)",
+                  fontSize: "1.125rem",
+                  lineHeight: 1.8,
+                }}
+                dangerouslySetInnerHTML={{ __html: post.content }}
+              />
+            )}
 
             <div
               style={{
@@ -534,6 +643,8 @@ const PostReader = () => {
               </motion.button>
               <div style={{ flexGrow: 1 }}></div>
               <button
+                onClick={handleShare}
+                title="Copy link"
                 style={{
                   background: "none",
                   border: "none",
@@ -616,8 +727,9 @@ const PostReader = () => {
                   .reverse()
                   .map((comment) => {
                     const isCommentAuthor =
-                      user?.username === comment.user?.username;
-                    const isAdmin = user?.role === "admin";
+                      getUserId(user) === (comment.user?._id || comment.user?.id) ||
+                      (user?.username && user.username === comment.user?.username);
+                    const isAdminOrOwner = user?.role === "admin" || user?.role === "owner";
 
                     return (
                       <div
@@ -695,7 +807,7 @@ const PostReader = () => {
                                 <Edit2 size={16} />
                               </button>
                             )}
-                            {(isAdmin || isCommentAuthor) && (
+                            {(isAdminOrOwner || isCommentAuthor) && (
                               <button
                                 onClick={() => handleDeleteComment(comment._id)}
                                 style={{

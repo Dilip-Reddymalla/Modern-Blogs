@@ -1,15 +1,26 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
+const SIZE_STYLES = {
+    sm: { padding: '0.45rem 0.9rem', fontSize: '0.875rem' },
+    md: {},
+    lg: { padding: '0.9rem 2rem', fontSize: '1.0625rem' },
+};
+
 const Button = ({
     children,
-    variant = 'primary', // primary or ghost
+    variant = 'primary', // primary, outline, or ghost
+    size = 'md',
     isLoading = false,
     icon = null,
     className = '',
+    style = {},
     ...props
 }) => {
     const baseClass = variant === 'primary' ? 'btn-premium' : 'btn-ghost';
+    const outlineStyle = variant === 'outline'
+        ? { border: '1px solid rgba(255,255,255,0.2)', borderRadius: '0.75rem' }
+        : {};
 
     return (
         <motion.button
@@ -17,7 +28,13 @@ const Button = ({
             whileTap={{ scale: 0.95 }}
             className={`${baseClass} ${className}`}
             disabled={isLoading || props.disabled}
-            style={{ opacity: isLoading ? 0.7 : 1, position: 'relative' }}
+            style={{
+                opacity: isLoading ? 0.7 : 1,
+                position: 'relative',
+                ...SIZE_STYLES[size],
+                ...outlineStyle,
+                ...style,
+            }}
             {...props}
         >
             {isLoading ? (
@@ -31,8 +48,7 @@ const Button = ({
             ) : (
                 <span style={{ opacity: isLoading ? 0 : 1 }}>{children}</span>
             )}
-            
-            {/* Adding the spin keyframes inline using a style tag just for the spinner if needed, but we can put it in index.css */}
+
             <style>{`
                 @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
             `}</style>

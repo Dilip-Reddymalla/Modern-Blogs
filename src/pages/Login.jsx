@@ -30,8 +30,9 @@ const Login = () => {
       const response = await api.post("/auth/login", formData);
       if (response.data && response.data.user) {
         login(response.data.user);
-        if (response.data.token) {
-          localStorage.setItem("userToken", response.data.token);
+        const token = response.data.accessToken || response.data.token;
+        if (token) {
+          localStorage.setItem("userToken", token);
         }
         toast.success("Login Successful!");
         navigate("/dashboard");

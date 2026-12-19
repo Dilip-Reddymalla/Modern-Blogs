@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
+import api from '../api/axios';
 
 const AuthContext = createContext(null);
 
@@ -10,7 +11,11 @@ export const AuthProvider = ({ children }) => {
         const checkUserInitialState = () => {
             const storedUser = localStorage.getItem('blog_user');
             if (storedUser) {
-                setUser(JSON.parse(storedUser));
+                try {
+                    setUser(JSON.parse(storedUser));
+                } catch {
+                    localStorage.removeItem('blog_user');
+                }
             }
             setIsLoading(false);
         };
@@ -22,9 +27,17 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('blog_user', JSON.stringify(userData));
     };
 
-    const logout = () => {
-        setUser(null);
-        localStorage.removeItem('blog_user');
+    const logout = async () => {
+        try {
+            await api.post('/auth/logout');
+        } catch {
+            // Ignore network/401 errors on logout and clear local state anyway
+        } finally {
+            setUser(null);
+            localStorage.removeItem('blog_user');
+            localStorage.removeItem('userToken');
+            localStorage.removeItem('token');
+        }
     };
 
     return (

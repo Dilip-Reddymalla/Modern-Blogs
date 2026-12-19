@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Navigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ShieldCheck,
   Check,
@@ -81,7 +81,6 @@ const AdminPanel = () => {
       setStats((prev) => ({
         ...prev,
         pendingPosts: Math.max(0, prev.pendingPosts - 1),
-        totalPosts: prev.totalPosts + 1,
       }));
     } catch (err) {
       console.error("Approve failed", err);
@@ -738,7 +737,7 @@ const AdminPanel = () => {
                         <UserX size={14} style={{ marginRight: "4px" }} /> Remove Admin
                       </Button>
                     )}
-                    {usr._id !== user._id && usr.role !== "owner" && (
+                    {usr._id !== (user?.id || user?._id) && usr.role !== "owner" && (
                       <Button
                         variant={usr.status === "banned" ? "primary" : "outline"}
                         size="sm"
